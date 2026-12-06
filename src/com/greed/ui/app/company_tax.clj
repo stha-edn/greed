@@ -24,7 +24,7 @@
    :npc "A non-profit company is taxed under different rules (for example as an approved public benefit organisation). greed does not cover those yet."
    :trust "A trust is taxed under its own rules, at a flat 45% on income it keeps. greed does not cover trusts yet."})
 
-(defn- tax-set-aside
+(defn tax-set-aside
   "Set-aside items that mention tax but not VAT, per month in cents."
   [items]
   (* 100 (reduce + 0 (for [{:budget-item/keys [type title amount]} items
@@ -83,23 +83,15 @@
                           (not (pos? set-aside)) {:text "Nothing put away yet" :tone :warn}
                           (pos? gap) {:text (str (whole gap) " short") :tone :warn}
                           :else {:text "Enough put away" :tone :good})
-               :reading (str "Expected on " (whole b-taxable) " of taxable income, from the budget"
-                             (when-not year-end-month " (a February year end until you set it in Settings)")
-                             ". It is paid in advance as provisional tax."
-                             (when (and sbc (:latest? table))
-                               " greed has no small business corporation table for this year yet, so the newest one is used."))
-               :picture (hero/bars
-                         {:title "Where the profit goes"
-                          :of (+ kept b-tax)
-                          :rows [{:label "The business keeps" :value (rands kept) :amount kept :cls "bg-brand-600"}
-                                  {:label "SARS" :value (rands b-tax) :amount b-tax :cls "bg-zinc-400"}]
-                          :note (if (pos? set-aside)
-                                  (str "Your tax set-aside items put away " (whole (* 12 set-aside)) " a year"
-                                       (if (pos? gap) (str ", " (whole gap) " less than expected.") ", enough to cover it."))
-                                  "Tip: add a set-aside item with \"tax\" in its name, so the provisional payments are ready.")})
-               :stats [["Taxable income" (whole b-taxable) nil :taxable-income]
-                       ["Tax per R1 of profit" (if (pos? taxable-r) (str (Math/round (* 100.0 (/ b-tax taxable-r))) "c") "–") nil (when sbc :sbc)]
-                       ["Put away a year" (whole (* 12 set-aside)) (when (pos? gap) "text-amber-700") :set-aside]]}))
+               :stats [(let [[label date amount]
+                             (first (filter (fn [[_ d _]] (not (.isBefore ^LocalDate d today)))
+                                            [["First payment" first-due p1]
+                                             ["Second payment" second-due (- b-tax p1)]]))]
+                         (if date
+                           ["Next provisional payment" (str (.format ^LocalDate date (DateTimeFormatter/ofPattern "d MMM")) " · " (rands amount)) nil :provisional-tax]
+                           ["Next provisional payment" "Top-up only, if needed" nil :provisional-tax]))
+                       ["Put away a year" (whole (* 12 set-aside)) (when (pos? gap) "text-amber-700") :set-aside]
+                       ["Tax rate on profit" (if (pos? taxable-r) (str (Math/round (* 100.0 (/ b-tax taxable-r))) "%") "–") nil (if sbc :sbc :profit-tax)]]}))
            [:section {:class card :aria-labelledby "prov-h"}
             [:h2 {:id "prov-h" :class "text-sm font-semibold tracking-tight text-zinc-900"} "Provisional tax" (hero/tip :provisional-tax)]
             [:p {:class "mt-0.5 text-xs text-zinc-500"}
@@ -129,7 +121,7 @@
               [:section {:class card}
                [:h2 {:class "text-sm font-semibold tracking-tight text-zinc-900"} "From your bank statements"]
                [:p {:class "mt-2 text-sm text-zinc-600"}
-                "No statement months in this financial year yet. Upload the business's statements on the Banking page."]])]
+                "No statement months in this financial year yet. Upload the business's statements on the Statements page."]])]
            [:p {:class "max-w-[75ch] text-xs leading-relaxed text-zinc-500"}
             "These are estimates to plan with, not a tax return. Taxable income here is a rough guide: it does not know about wear-and-tear allowances, assessed losses, non-deductible costs, or income received but not yet banked. Due dates skip weekends but not public holidays. Confirm the figures with your accountant before filing."]]))])
     {:status 303 :headers {"location" "/app/choose"}}))

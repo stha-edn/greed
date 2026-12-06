@@ -146,7 +146,7 @@ on htmx:afterRequest remove .opacity-50 from #tax-result"}
         status        (if (pos? net-tax)
                         (str "You keep " (utilities/amount->rands net-monthly)
                              " of your " (utilities/amount->rands income)
-                             " monthly gross: " (int (Math/round effective-rate)) "c of every rand goes to SARS.")
+                             " monthly gross: " (int (Math/round effective-rate)) "% goes to SARS.")
                         (str "You keep " (utilities/amount->rands net-monthly)
                              " of your " (utilities/amount->rands income)
                              " monthly gross: no income tax this year."))]

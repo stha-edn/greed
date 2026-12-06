@@ -1,8 +1,9 @@
 (ns com.greed.ui.pages.home
-  "Home page, rich and modern: a deep green hero with the app on a laptop
-   and a phone, then what greed does as a bento grid of real app cards, how
-   it works, the take-home calculator, the business side, the plans and a
-   closing call to action. Product pictures are built from the app's own
+  "Home page, tax first: a deep green hero with the app's Tax and Payslip
+   pages on a laptop and a phone, then what greed does (tax, payslip,
+   statements, your return) as a bento grid of real app cards, how it works,
+   the take-home calculator, the business side, the plans and a closing
+   call to action. Product pictures are built from the app's own
    components (hero/bars, marketing/shot) with sample figures that add up,
    so the page always looks like the product."
   (:require [clojure.string :as string]
@@ -45,12 +46,14 @@
 
 
 ;; ---------------------------------------------------------------------------
-;; The app, drawn small: a laptop and a phone with real greed screens
+;; The app, drawn small: a laptop on Tax and a phone on Payslip, with sample
+;; figures that add up: R30,000 gross and R2,250 pension give R4,096 PAYE
+;; (R4,681 without the pension), R177.12 UIF and R23,477 take-home.
 
 (defn- mini-nav [active]
   [:div {:class "hidden w-36 flex-shrink-0 border-r border-zinc-200 bg-zinc-50 p-3 sm:block"}
    [:div {:class "mb-4 h-6 w-6 rounded-md bg-brand-600"}]
-   (for [l ["Home" "Budget" "Spending" "Banking" "Tax" "Calendar" "Goals" "Insights"]]
+   (for [l ["Home" "Tax" "Payslip" "Statements" "Budget"]]
      [:div {:class (str "mb-1 rounded-md px-2 py-1.5 text-[11px] font-medium "
                         (if (= l active) "bg-white text-zinc-900 shadow-card ring-1 ring-zinc-200/70" "text-zinc-500"))}
       l])])
@@ -61,25 +64,27 @@
     [:div {:class "aspect-[16/10] overflow-hidden rounded-[10px] bg-zinc-50 sm:aspect-auto"}
      [:div {:class "flex h-7 items-center gap-1.5 border-b border-zinc-200 bg-white px-3"}
       [:span {:class "h-2 w-2 rounded-full bg-rose-400"}] [:span {:class "h-2 w-2 rounded-full bg-amber-400"}] [:span {:class "h-2 w-2 rounded-full bg-brand-400"}]
-      [:span {:class "mx-auto rounded-md bg-zinc-100 px-8 py-0.5 text-[10px] text-zinc-500"} "mygreed.co.za/app/finances"]]
+      [:span {:class "mx-auto rounded-md bg-zinc-100 px-8 py-0.5 text-[10px] text-zinc-500"} "mygreed.co.za/app/tax"]]
      ;; Below sm the screen keeps its shape and the app is drawn at desktop
      ;; width, scaled down, so it doesn't reflow into a tall narrow screen.
      [:div {:class "flex w-[950px] [zoom:0.42] min-[480px]:[zoom:0.55] sm:w-auto sm:[zoom:0.66]"}
-      (mini-nav "Budget")
+      (mini-nav "Tax")
       [:div {:class "min-w-0 flex-1 space-y-4 p-5"}
-       [:p {:class "text-xl font-semibold tracking-tight text-zinc-900"} "Budget"]
-       (m/shot {:label "Left over in your plan" :badge "Payday · 25 Nov" :value "R9,619" :unit "this month"
-                :verdict {:text "Within your income" :tone :good}
-                :bars {:title "Where your money goes" :of 21619
-                       :rows [{:label "Money out" :value "R10,500" :amount 10500 :cls "bg-zinc-700"}
-                              {:label "Saved" :value "R1,500" :amount 1500 :cls "bg-zinc-400"}
-                              {:label "Left over" :value "R9,619" :amount 9619 :cls "bg-brand-600"}]}
-                :stats [["Money in" "R21,619"] ["Money out" "R10,500"] ["Saved per R1" "7c"]]})
-       [:div {:class "grid grid-cols-3 gap-3"}
-        (for [[t a] [["Income" "R21,619"] ["Expenses" "R10,500"] ["Savings" "R1,500"]]]
-          [:div {:class "rounded-lg bg-white p-3 ring-1 ring-zinc-200/70"}
-           [:p {:class "text-[11px] font-semibold text-zinc-900"} t]
-           [:p {:class "mt-2 text-[11px] tabular-nums text-zinc-500"} a]])]]]]]
+       [:p {:class "text-xl font-semibold tracking-tight text-zinc-900"} "Tax"]
+       (m/shot {:label "From your November - 2026 payslip" :badge "2026/27" :value "R4,096" :unit "to SARS a month"
+                :verdict {:text "14% of your income" :tone :neutral}
+                :stats [["Take-home a month" "R23,477"] ["Deductions save you" "R585 a month"] ["Tax this year" "R49,152"]]})
+       [:div {:class "rounded-lg bg-white p-4 ring-1 ring-zinc-200/70"}
+        [:p {:class "text-[13px] font-semibold text-zinc-900"} "Your tax inputs"]
+        [:div {:class "mt-3 grid grid-cols-3 gap-3"}
+         (for [[t d] [["Your payslip" "Read from your November - 2026 payslip"]
+                      ["Your deductions" "Applied: pension"]
+                      ["Your bank statements" "3 months read"]]]
+           [:div
+            [:p {:class "flex items-center gap-1.5 text-[11px] font-semibold text-zinc-900"}
+             [:span {:class "flex h-4 w-4 items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-brand-600/20"} (svgs/check {:class "h-2.5 w-2.5"})]
+             t]
+            [:p {:class "mt-1 text-[11px] text-zinc-500"} d]])]]]]]]
    [:div {:class "relative mx-auto h-3 w-[112%] -translate-x-[5.4%] rounded-b-2xl bg-gradient-to-b from-zinc-300 to-zinc-500 shadow-[0_20px_40px_-10px_rgba(0,0,0,.6)]"}
     [:div {:class "mx-auto h-1.5 w-24 rounded-b-lg bg-zinc-400/80"}]]])
 
@@ -88,15 +93,17 @@
    [:div {:class "relative aspect-[9/19] overflow-hidden rounded-[1rem] bg-zinc-50 sm:aspect-auto sm:rounded-[1.8rem]"}
     [:div {:class "absolute left-1/2 top-1 z-10 h-2.5 w-9 -translate-x-1/2 rounded-full bg-zinc-900 sm:top-1.5 sm:h-4 sm:w-16"}]
     [:div {:class "w-[350px] space-y-3 p-4 pt-8 [zoom:0.26] min-[480px]:[zoom:0.37] sm:w-auto sm:[zoom:0.56]"}
-     [:p {:class "text-lg font-semibold tracking-tight text-zinc-900"} "Banking"]
-     (m/shot {:label "Statements" :value "4" :unit "months read"
-              :verdict {:text "Up to date" :tone :good}
-              :bars {:title "The last 12 months, per bank" :of 12
-                     :rows [{:label "FNB" :value "4 of 12" :amount 4 :cls "bg-brand-600"}
-                            {:label "Standard Bank" :value "3 of 12" :amount 3 :cls "bg-brand-600"}]}})
-     (m/shot {:label "Bank fees" :value "R1,627" :unit "in 6 months"
-              :bars {:rows [{:label "Monthly fee" :value "R1,140" :amount 1140 :cls "bg-zinc-500"}
-                            {:label "Card fees" :value "R487" :amount 487 :cls "bg-zinc-400"}]}})]]])
+     [:p {:class "text-lg font-semibold tracking-tight text-zinc-900"} "Payslip"]
+     (m/shot {:label "From your November - 2026 payslip" :value "R23,477" :unit "take-home a month"
+              :verdict {:text "PAYE checks out" :tone :good}
+              :stats [["Gross pay" "R30,000"] ["PAYE" "R4,096"] ["Other" "R2,427"]]})
+     [:div {:class "rounded-lg bg-white p-4 ring-1 ring-zinc-200/70"}
+      (for [[l v] [["Gross pay" "R30,000"] ["Pension fund" "R2,250"] ["Net pay" "R23,477"]]]
+        [:div {:class "flex items-center justify-between gap-2 py-1.5"}
+         [:span {:class "text-xs text-zinc-600"} l]
+         [:span {:class "flex items-center gap-1.5"}
+          [:span {:class "rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-medium text-brand-700 ring-1 ring-brand-600/15"} "From payslip"]
+          [:span {:class "text-xs font-semibold tabular-nums text-zinc-900"} v]]])]]]])
 
 (defn- devices []
   [:div {:class "relative pb-10 lg:pb-0"}
@@ -106,8 +113,8 @@
    [:div {:class "float-slow absolute -left-2 -top-6 hidden rounded-2xl bg-white/95 px-4 py-3 shadow-card-md ring-1 ring-zinc-200/70 backdrop-blur sm:block lg:-left-6"}
     [:p {:class "flex items-center gap-2 text-xs font-semibold text-zinc-900"}
      [:span {:class "flex h-6 w-6 items-center justify-center rounded-full bg-brand-50 text-brand-700"} (svgs/check {:class "h-3.5 w-3.5"})]
-     "Debit order matched"]
-    [:p {:class "mt-0.5 pl-8 text-[11px] text-zinc-500"} "Car finance, R3,500, already in your budget"]]])
+     "Payslip read"]
+    [:p {:class "mt-0.5 pl-8 text-[11px] text-zinc-500"} "PAYE matches the SARS tables"]]])
 
 ;; ---------------------------------------------------------------------------
 ;; Hero
@@ -121,20 +128,20 @@
     [:div {:aria-hidden "true" :class "hero-grid pointer-events-none absolute inset-0 opacity-[0.07]"}]
     [:div {:class "relative grid grid-cols-1 items-center gap-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-14"}
      [:div
-      [:a {:href "#business" :class "enter inline-flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-3 text-xs font-medium text-brand-100 ring-1 ring-white/15 transition hover:bg-white/15"}
+      [:a {:href "#features" :class "enter inline-flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-3 text-xs font-medium text-brand-100 ring-1 ring-white/15 transition hover:bg-white/15"}
        [:span {:class "rounded-full bg-brand-400 px-2 py-0.5 font-semibold text-brand-950"} "New"]
-       "Run your business in greed too" [:span {:aria-hidden "true"} "→"]]
-      [:h1 {:class "enter mt-6 max-w-[12ch] [text-wrap:balance] font-semibold text-white [font-size:clamp(40px,5vw,72px)] leading-[1] tracking-[-0.045em]" :style {"--d" "60ms"}}
-       "Know where every " [:span {:class "bg-gradient-to-r from-brand-200 to-brand-400 bg-clip-text text-transparent"} "rand"] " goes."]
+       "Upload your PaySpace payslip" [:span {:aria-hidden "true"} "→"]]
+      [:h1 {:class "enter mt-6 max-w-[15ch] [text-wrap:balance] font-semibold text-white [font-size:clamp(40px,5vw,72px)] leading-[1] tracking-[-0.045em]" :style {"--d" "60ms"}}
+       "Know what " [:span {:class "bg-gradient-to-r from-brand-200 to-brand-400 bg-clip-text text-transparent"} "SARS"] " takes, and where the rest goes."]
       [:p {:class "enter mt-6 max-w-[44ch] text-lg leading-relaxed text-brand-100/80 sm:text-xl" :style {"--d" "120ms"}}
-       "greed reads your bank statements, plans your month and works out what SARS takes. For your own money and your business, in one calm place."]
+       "Upload your payslip and greed checks the tax on it, works out your deductions and shows what you keep. Add a bank statement to see where the rest goes. For you and your business."]
       [:div {:class "enter mt-9 flex flex-wrap items-center gap-3" :style {"--d" "180ms"}}
        (if signed-in?
-         [:a {:href "/app" :class m/btn-white} "Go to your account" [:span {:aria-hidden "true"} "→"]]
+         [:a {:href "/app/tax" :class m/btn-white} "See your tax" [:span {:aria-hidden "true"} "→"]]
          [:a {:href "/signup" :class m/btn-white} "Start free" [:span {:aria-hidden "true"} "→"]])
        [:a {:href "#how" :class m/btn-glass} "See how it works"]]
       [:ul {:class "enter mt-9 flex flex-wrap gap-x-6 gap-y-2 text-sm text-brand-100/80" :style {"--d" "240ms"}}
-       (for [t ["Free to start" (str (plans/trial-days) "-day trial, no card") "Statements never stored"]]
+       (for [t ["Free to start" (str (plans/trial-days) "-day trial, no card") "Payslips and statements never stored"]]
          [:li {:class "flex items-center gap-2"}
           [:span {:class "flex h-4 w-4 items-center justify-center rounded-full bg-brand-400/20 text-brand-300"} (svgs/check {:class "h-3 w-3"})]
           t])]]
@@ -146,9 +153,9 @@
 (defn- trust []
   [:section {:class "container mx-auto px-6 py-14"}
    [:ul {:class "enter grid grid-cols-2 gap-6 lg:grid-cols-4"}
-    (for [[icon t l] [[(svgs/document-text) "FNB & Standard Bank" "PDF statements, read for you"]
+    (for [[icon t l] [[(svgs/document-text) "PaySpace payslips" "Read for you, PAYE checked"]
                       [(svgs/percent-badge) "SARS 2026/27" "Income tax, VAT and company tax"]
-                      [(svgs/users) "You and your business" "One account, kept apart"]
+                      [(svgs/banknotes) "FNB & Standard Bank" "PDF statements, read for you"]
                       [(svgs/heart) "Made in South Africa" "By a small local team"]]]
       [:li {:class "flex items-start gap-3"}
        [:span {:class "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-600/10"} icon]
@@ -169,47 +176,52 @@
 
 (defn- bento [signed-in?]
   [:section {:id "features" :class "container mx-auto px-6 py-20 lg:py-28" :aria-labelledby "features-h"}
-   (m/section-head {:kicker "Your money" :title [:span {:id "features-h"} "Everything you need, nothing you don't."]
-                  :line "Each part of greed opens on one clear card: a number, what it means, and whether it's good."})
+   (m/section-head {:kicker "What greed does" :title [:span {:id "features-h"} "Tax first. Then where the rest goes."]
+                  :line "Your payslip tells greed what SARS takes. Your bank statements show where the rest went. Every page opens on one clear card."})
    [:div {:class "mt-14 grid grid-cols-1 gap-5 lg:grid-cols-6"}
-    (tile {:class "bg-gradient-to-br from-brand-50 to-white ring-brand-600/10 lg:col-span-4" :kicker "Spending"
-           :title "See where it actually went"
-           :line "Upload a statement and greed sorts every payment into categories, sets transfers aside, and compares the month with your plan."}
+    (tile {:class "bg-gradient-to-br from-brand-50 to-white ring-brand-600/10 lg:col-span-4" :kicker "Tax"
+           :title "See what SARS takes, and why"
+           :line "Worked out from your payslip on the SARS 2026/27 tables: your PAYE, what your pension, medical aid and RA save you, and your tax for the year."}
           [:div {:class "grid grid-cols-1 gap-4 sm:grid-cols-2"}
-           (m/shot {:label "October 2026" :value "R11,240" :unit "money out"
-                    :verdict {:text "R760 under plan" :tone :good}
-                    :bars {:title "Planned against spent"
-                           :rows [{:label "Planned" :value "R12,000" :amount 12000 :cls "bg-zinc-400"}
-                                  {:label "Spent" :value "R11,240" :amount 11240 :cls "bg-brand-600"}]}})
+           (m/shot {:label "From your November - 2026 payslip" :value "R4,096" :unit "to SARS a month"
+                    :verdict {:text "14% of your income" :tone :neutral}
+                    :stats [["Take-home" "R23,477"] ["Deductions save" "R585"] ["This year" "R49,152"]]})
            [:div {:class "rounded-lg bg-white p-5 shadow-card-md ring-1 ring-zinc-200/70"}
-            (hero/bars {:title "Where it went"
-                        :rows [{:label "Groceries" :value "R4,180" :amount 4180 :cls "bg-brand-600"}
-                               {:label "Transport" :value "R2,240" :amount 2240 :cls "bg-brand-500"}
-                               {:label "Eating out" :value "R1,310" :amount 1310 :cls "bg-brand-400"}
-                               {:label "Bank fees" :value "R245" :amount 245 :cls "bg-zinc-400"}]})]])
+            [:p {:class "text-xs font-medium text-zinc-500"} "Your tax inputs"]
+            [:ul {:class "mt-3 space-y-3"}
+             (for [[t d] [["Your payslip" "Read, PAYE checked"] ["Your deductions" "Pension applied"] ["Your bank statements" "3 months read"]]]
+               [:li {:class "flex items-start gap-2.5"}
+                [:span {:class "mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-brand-600/20"} (svgs/check {:class "h-3 w-3"})]
+                [:span [:span {:class "block text-sm font-semibold text-zinc-900"} t]
+                 [:span {:class "block text-xs text-zinc-500"} d]]])]]])
     (tile {:class "bg-brand-950 ring-white/10 lg:col-span-2" :d "80ms"
-           :kicker [:span {:class "text-brand-300"} "Insights"]
-           :title [:span {:class "text-white"} "How much you really save"]
-           :line [:span {:class "text-brand-100/70"} "Every month, against a goal of 20c of every R1."]}
-          [:p {:class "font-semibold tracking-[-0.04em] text-white [font-size:clamp(56px,6vw,84px)] leading-none"} "12c"]
-          [:p {:class "mt-2 text-sm text-brand-100/80"} "of every R1 coming in, saved"]
-          [:div {:class "mt-6 h-2 overflow-hidden rounded-full bg-white/10"}
-           [:div {:class "h-full w-[60%] rounded-full bg-gradient-to-r from-brand-400 to-brand-200 greed-bar-grow"}]]
-          [:p {:class "mt-2 flex justify-between text-xs text-brand-100/70"} [:span "You: 12c"] [:span "Goal: 20c"]])
-    (tile {:class "bg-white ring-zinc-200/70 lg:col-span-3" :kicker "Goals" :d "0ms"
-           :title "Save for what matters"
-           :line "Set a target and a date. See what's left, and which goal is falling behind."}
-          (hero/bars {:of 10000 :rows [{:label "Emergency fund" :value "R6,000 of R10,000" :amount 6000 :cls "bg-brand-600"}
-                                       {:label "Holiday" :value "R1,200 of R5,000" :amount 2400 :cls "bg-brand-400"}]}))
-    (tile {:class "bg-white ring-zinc-200/70 lg:col-span-3" :kicker "Calendar" :d "80ms"
-           :title "Payday, bills and to-dos"
-           :line "One month at a glance, so nothing slips between one salary and the next."}
-          [:div {:class "grid grid-cols-7 gap-1 text-center text-[11px] text-zinc-500"}
-           (for [n (range 1 29)]
-             [:span {:class (str "rounded-md py-1.5 tabular-nums "
-                                 (cond (= n 25) "bg-brand-600 font-semibold text-white"
-                                       (#{1 15} n) "bg-zinc-100 font-semibold text-zinc-900"
-                                       :else ""))} n])])]])
+           :kicker [:span {:class "text-brand-300"} "Payslip"]
+           :title [:span {:class "text-white"} "Upload it. greed reads it."]
+           :line [:span {:class "text-brand-100/70"} "PaySpace payslips, read in seconds and never kept. Change a figure and greed marks it as edited."]}
+          [:div {:class "space-y-2"}
+           (for [[l v edited?] [["Gross pay" "R30,000" false] ["Pension fund" "R2,250" false] ["Net pay" "R23,477" true]]]
+             [:div {:class "flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2 ring-1 ring-white/10"}
+              [:span {:class "text-sm text-brand-100/80"} l]
+              [:span {:class "flex items-center gap-2"}
+               [:span {:class (str "rounded-full px-2 py-0.5 text-[11px] font-medium "
+                                   (if edited? "bg-amber-400/15 text-amber-200" "bg-brand-400/15 text-brand-200"))}
+                (if edited? "Edited" "From payslip")]
+               [:span {:class "text-sm font-semibold tabular-nums text-white"} v]]])])
+    (tile {:class "bg-white ring-zinc-200/70 lg:col-span-3" :kicker "Statements" :d "0ms"
+           :title "See where the rest went"
+           :line "Upload a bank statement and greed sorts every payment, sets transfers aside, and checks the month against your budget."}
+          (hero/bars {:title "Where it went"
+                      :rows [{:label "Groceries" :value "R4,180" :amount 4180 :cls "bg-brand-600"}
+                             {:label "Transport" :value "R2,240" :amount 2240 :cls "bg-brand-500"}
+                             {:label "Bank fees" :value "R245" :amount 245 :cls "bg-zinc-400"}]}))
+    (tile {:class "bg-white ring-zinc-200/70 lg:col-span-3" :kicker "Your tax return" :d "80ms"
+           :title "Refund or owing, before you file"
+           :line "Simulate your ITR12 with medical aid credits, RA contributions and travel allowances, and see the filing deadline that applies to you."}
+          (m/shot {:label "Your 2025/26 return" :value "R3,240" :unit "refund"
+                   :verdict {:text "Due back to you" :tone :good}
+                   :stats [["Tax due" "R52,600"] ["PAYE paid" "R55,840"] ["File by" "22 Jan"]]}))]
+   [:p {:class "enter mt-8 text-center text-sm text-zinc-500"}
+    "Plus a budget, goals, a calendar and monthly insights, all fed by your payslip and statements."]])
 
 ;; ---------------------------------------------------------------------------
 ;; How it works
@@ -217,12 +229,12 @@
 (defn- how []
   [:section {:id "how" :class "bg-zinc-50 py-20 lg:py-28" :aria-labelledby "how-h"}
    [:div {:class "container mx-auto px-6"}
-    (m/section-head {:kicker "How it works" :title [:span {:id "how-h"} "From statement to plan in three steps."] :center? true})
+    (m/section-head {:kicker "How it works" :title [:span {:id "how-h"} "From payslip to plan in three steps."] :center? true})
     [:ol {:class "relative mt-16 grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-6"}
      [:div {:aria-hidden "true" :class "absolute left-[16%] right-[16%] top-7 hidden h-px bg-gradient-to-r from-brand-200 via-brand-400 to-brand-200 md:block"}]
-     (for [[i icon t l] [[1 (svgs/document-text) "Upload a statement" "Drop in a PDF from FNB or Standard Bank. greed reads every line, then keeps only the totals."]
-                         [2 (svgs/wallet) "Plan the month" "Add what comes in and goes out, or add straight from the statement. Debit orders match by reference."]
-                         [3 (svgs/chart-bar) "See what's left" "Every page shows one clear number and whether it's good, from Home to Tax."]]]
+     (for [[i icon t l] [[1 (svgs/document-text) "Upload your payslip" "Drop in your PaySpace PDF. greed reads your pay, PAYE and deductions, and checks the tax."]
+                         [2 (svgs/banknotes) "Add a bank statement" "A PDF from FNB or Standard Bank. greed reads every line, then keeps only the totals."]
+                         [3 (svgs/percent-badge) "See your tax and what's left" "What SARS takes, what your deductions save, and where the rest of your money goes."]]]
        [:li {:class "enter relative text-center" :style {"--d" (str (* 90 (dec i)) "ms")}}
         [:span {:class "relative mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-brand-700 shadow-card-md ring-1 ring-brand-600/15"}
          icon
@@ -262,9 +274,9 @@
           [:p {:class "mt-1 text-xl font-semibold tabular-nums text-zinc-900"} [:span {:id "tax-out"} (utilities/whole->rands tax)]]
           [:p {:class "text-xs text-zinc-500"} "a month"]]
          [:div {:class "rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-600/10"}
-          [:p {:class "text-xs font-medium text-brand-700"} "Tax per R1"]
-          [:p {:class "mt-1 text-xl font-semibold tabular-nums text-brand-900"} [:span {:id "cents-out"} cents] "c"]
-          [:p {:class "text-xs text-brand-700/80"} "of every R1 you earn"]]]
+          [:p {:class "text-xs font-medium text-brand-700"} "Tax rate"]
+          [:p {:class "mt-1 text-xl font-semibold tabular-nums text-brand-900"} [:span {:id "cents-out"} cents] "%"]
+          [:p {:class "text-xs text-brand-700/80"} "of what you earn"]]]
         [:label {:class "mt-5 flex cursor-pointer items-center justify-between gap-3 rounded-2xl p-1"}
          [:span
           [:span {:class "block text-sm font-semibold text-zinc-900"} "65 or older"]
@@ -281,7 +293,7 @@
     [:div {:aria-hidden "true" :class "hero-grid pointer-events-none absolute inset-0 opacity-[0.06]"}]
     [:div {:class "relative"}
      (m/section-head {:kicker "For your business" :title [:span {:id "business-h"} "Your business, in the same account."] :dark? true
-                    :line "Add a sole proprietorship, a (Pty) Ltd, a partnership, a trust or a non-profit. It gets its own budget, statements, VAT and company tax, and you switch to it in one click."})
+                    :line "Add a sole proprietorship, a (Pty) Ltd, a partnership, a trust or a non-profit. It gets its own company tax, VAT, statements and budget, and you switch to it in one click."})
      [:div {:class "mt-14 grid grid-cols-1 gap-5 lg:grid-cols-3"}
       (for [[d s] [["0ms" (m/shot {:label "VAT for Nov to Dec" :badge "Due 29 Jan" :value "R7,200" :unit "to pay"
                                    :verdict {:text "Due in 68 days" :tone :neutral}
@@ -300,9 +312,9 @@
                                                    {:label "Partner" :value "40%" :amount 40 :cls "bg-zinc-400"}]}})]]]
         [:div {:class "enter transition duration-300 hover:-translate-y-1" :style {"--d" d}} s])]
      [:ul {:class "enter mt-12 grid grid-cols-1 gap-6 sm:grid-cols-3"}
-      (for [[t l] [["Money in and out" "From the business's own statements, in business categories."]
-                   ["Invite your team" "A partner or bookkeeper works under your plan."]
-                   ["SARS dates" "VAT201 and provisional tax on the calendar by themselves."]]]
+      (for [[t l] [["Tax on its Home" "Company tax, the next SARS date and VAT, first thing you see."]
+                   ["SARS dates" "VAT201 and provisional tax worked out from the budget."]
+                   ["Invite your team" "A partner or bookkeeper works under your plan."]]]
         [:li {:class "border-l border-white/15 pl-4"}
          [:p {:class "font-semibold text-white"} t]
          [:p {:class "mt-1 text-sm leading-relaxed text-brand-100/70"} l]])]
@@ -342,12 +354,12 @@
     [:div {:aria-hidden "true" :class "pointer-events-none absolute left-1/2 top-0 h-80 w-[40rem] -translate-x-1/2 rounded-full bg-brand-300/30 blur-[100px]"}]
     [:div {:class "relative"}
      [:h2 {:class "enter mx-auto max-w-[18ch] [text-wrap:balance] font-semibold text-white [font-size:clamp(34px,4.6vw,64px)] leading-[1.02] tracking-[-0.04em]"}
-      "Your next payday, already planned."]
+      "Your tax, worked out from your payslip."]
      [:p {:class "enter mx-auto mt-5 max-w-[46ch] text-lg text-white/85" :style {"--d" "60ms"}}
-      "Join greed free. Upload a statement and see your month in minutes."]
+      "Join greed free. Upload your payslip and see what SARS takes in minutes."]
      [:div {:class "enter mt-9 flex flex-wrap justify-center gap-3" :style {"--d" "120ms"}}
       (if signed-in?
-        [:a {:href "/app" :class m/btn-white} "Go to your account" [:span {:aria-hidden "true"} "→"]]
+        [:a {:href "/app/tax" :class m/btn-white} "See your tax" [:span {:aria-hidden "true"} "→"]]
         [:a {:href "/signup" :class m/btn-white} "Create your free account" [:span {:aria-hidden "true"} "→"]])
       [:a {:href "/pricing" :class m/btn-glass} "See pricing"]]]]])
 

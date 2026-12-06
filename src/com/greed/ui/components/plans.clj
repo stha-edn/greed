@@ -5,22 +5,23 @@
             [com.greed.utilities.core :as utilities]))
 
 (def features
-  {:free     {:line "Plan your month and your tax."
-              :items ["Budget, goals and calendar"
-                      "Insights and your savings rate"
-                      "Income tax and bonus calculators"
-                      "One statement month in Spending"]}
-   :premium  {:line "See where every rand went, every month."
+  {:free     {:line "Your tax, from your payslip."
+              :items ["Tax from your PaySpace payslip, PAYE checked"
+                      "Your deductions: pension, medical aid, RA"
+                      "One statement month"
+                      "Budget, goals, calendar and insights"
+                      "Income tax and bonus calculators"]}
+   :premium  {:line "Your return, and every rand after tax."
               :items ["Everything in Free"
-                      "Unlimited statements: FNB and Standard Bank"
                       "ITR12 return simulator: refund or amount owed"
-                      "Spending and Banking for every month"
+                      "Unlimited statements: FNB and Standard Bank"
+                      "Every month in Statements"
                       "Planned against spent, month by month"]}
-   :business {:line "Your money and your business, in one account."
-              :items ["Businesses: budget, statements, VAT and company tax"
-                      "Owner's pay on your personal Tax page"
+   :business {:line "Your tax and your business's, in one account."
+              :items ["Company tax and provisional payments"
+                      "VAT for each period, with the VAT201 date"
+                      "Business income on your personal Tax page"
                       "Invite a partner or bookkeeper"
-                      "SARS dates on the calendar"
                       "Everything in Premium for your own money too"]}})
 
 (defn rands

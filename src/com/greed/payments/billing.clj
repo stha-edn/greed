@@ -201,7 +201,7 @@
     (if (and (= "success" (:status ok)) (= (str uid) (:user_id meta)))
       (do (apply-event! ctx {:event "charge.success"
                              :data (assoc ok :metadata meta :plan (or (:plan_object ok) (:plan ok)))})
-          (redirect "/app?alert=plan-active"))
+          (redirect "/app/tax?alert=plan-active"))
       (redirect "/app/plan?alert=payment-failed"))))
 
 (defn manage

@@ -1,8 +1,8 @@
 (ns com.greed.ui.app.settings
   "Personal Settings: only settings of the app itself. Your account (name,
    email, password, age), your subscription, and deleting your profile. Money details live where they are used: salary
-   and payday on Budget, medical aid and retirement annuity on Tax, your
-   bank on Banking."
+   and payslip deductions on Budget, your
+   bank on Statements."
   (:require [clojure.tools.logging :as log]
             [com.biffweb :as biff]
             [com.greed.authentication :as auth]

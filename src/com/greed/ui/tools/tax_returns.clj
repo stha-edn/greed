@@ -91,11 +91,11 @@
         has-profile? (some? tp)]
     (if (and salary age (pos? salary))
       (let [annual-income  (utilities/income->annual-income salary)
-            ra-ded         (tax/ra-deduction annual-income ra-annual)
+            ra-ded         (tax/ra-deduction annual-income ra-annual (c/get-tax-returns-config))
             taxable-income (max 0 (- annual-income ra-ded))
             {:keys [gross-tax rebates net-tax effective-rate]}
             (tax/calculate-income-tax taxable-income age (c/get-tax-returns-config))
-            mtc            (if (pos? med-monthly) (tax/medical-tax-credit dependants) 0)
+            mtc            (if (pos? med-monthly) (tax/medical-tax-credit dependants (c/get-tax-returns-config)) 0)
             add-med        (tax/additional-medical-credit age med-monthly 0 mtc)
             final-tax      (max 0 (- net-tax mtc add-med))
             monthly-tax    (utilities/annual-income->monthly-income final-tax)
@@ -146,7 +146,7 @@
         [:p {:class "text-sm font-medium text-zinc-500"} "No salary data yet"]
         [:p {:class "mt-1 max-w-xs text-xs text-zinc-500"}
          "Add your salary in "
-         [:a {:href "/app/finances/#salary" :class "font-medium text-zinc-900 hover:underline"} "Budget"]
+         [:a {:href "/app/payslip" :class "font-medium text-zinc-900 hover:underline"} "Budget"]
          " and your age in "
          [:a {:href "/app/settings" :class "font-medium text-zinc-900 hover:underline"} "Settings"]
          " to enable auto assessment."]]))))
@@ -214,10 +214,10 @@ on htmx:afterRequest remove .opacity-50 from #tax-result"}
 
         taxable-travel  (taxable-travel travel logbook?)
         total-income    (+ annual-income taxable-travel)
-        ra-ded          (tax/ra-deduction total-income ra-annual)
+        ra-ded          (tax/ra-deduction total-income ra-annual (c/get-tax-returns-config))
         taxable-income  (max 0 (- total-income ra-ded))
         {:keys [gross-tax rebates net-tax]} (tax/calculate-income-tax taxable-income age (c/get-tax-returns-config))
-        mtc             (if (pos? medical-monthly) (tax/medical-tax-credit dependants) 0)
+        mtc             (if (pos? medical-monthly) (tax/medical-tax-credit dependants (c/get-tax-returns-config)) 0)
         add-med-credit  (tax/additional-medical-credit age medical-monthly out-of-pocket mtc)
         final-tax       (max 0 (- net-tax mtc add-med-credit))
         refund?         (>= paye-paid final-tax)

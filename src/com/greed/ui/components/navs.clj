@@ -40,7 +40,7 @@
           label]])]
      [:div {:class "flex items-center gap-2"}
       (if signed-in?
-        [:a {:href "/app"
+        [:a {:href "/app/tax"
              :class "whitespace-nowrap rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgba(15,107,79,.8)] transition hover:bg-brand-700 active:scale-[0.97]"}
          "Your account"]
         [:<>
@@ -86,31 +86,47 @@
    [:span {:class "w-5 h-5 flex-shrink-0 [&_svg]:w-full [&_svg]:h-full"} icon]
    label])
 
-(def ^:private shared-links
-  "The pages every profile has, with the same names, in the same order.
-   Each page shows the current profile's own money (Personal or a business)."
-  [{:href "/app"           :label "Home"     :icon (svgs/squares-2x2)   :bottom? true}
-   {:href "/app/finances/" :label "Budget"   :icon (svgs/credit-card)   :bottom? true}
-   {:href "/app/spending"  :label "Spending" :icon (svgs/banknotes)     :bottom? true}
-   {:href "/app/banking"   :label "Banking"  :icon (svgs/wallet)        :bottom? false}
-   {:href "/app/tax"       :label "Tax"      :icon (svgs/percent-badge) :bottom? true}])
+(def ^:private core-links
+  "The pages greed is about, in every profile: Home, tax, then where the
+   money goes (statements) and the plan (budget). Personal's payslip and a
+   VAT vendor's VAT come right after tax (see app-links)."
+  [{:href "/app"            :label "Home"       :icon (svgs/squares-2x2)}
+   {:href "/app/tax"        :label "Tax"        :icon (svgs/percent-badge)}
+   {:href "/app/statements" :label "Statements" :icon (svgs/banknotes)}
+   {:href "/app/finances/"  :label "Budget"     :icon (svgs/credit-card)}])
 
-(def ^:private planning-links
-  "Pages for planning and reading the month."
-  [{:href "/app/calendar"  :label "Calendar" :icon (svgs/calendar)  :bottom? true}
-   {:href "/app/goals"     :label "Goals"    :icon (svgs/target)    :bottom? false}
-   {:href "/app/insights"  :label "Insights" :icon (svgs/chart-bar) :bottom? false}])
+(def ^:private more-links
+  "Secondary pages, kept out of the way under More."
+  [{:href "/app/calendar"  :label "Calendar" :icon (svgs/calendar)}
+   {:href "/app/goals"     :label "Goals"    :icon (svgs/target)}
+   {:href "/app/insights"  :label "Insights" :icon (svgs/chart-bar)}])
 
 (defn- app-links
-  "The app's primary links for the current profile: the shared pages first,
-   then a VAT vendor's VAT page, then the planning pages. The mobile bottom
-   bar takes the :bottom? ones (five at most); the drawer lists the rest."
+  "The core links for the current profile: tax, then Personal's payslip or
+   a VAT vendor's VAT page, then the money pages."
   [business]
-  (let [vat (when (:business/vat-registered business)
-              [{:href "/app/vat" :label "VAT" :icon (svgs/percent-badge) :bottom? true}])
-        links (concat shared-links vat planning-links)
-        bottom (set (map :href (take 5 (filter :bottom? links))))]
-    (map #(assoc % :bottom? (contains? bottom (:href %))) links)))
+  (let [[home tax & money] core-links]
+    (concat [home tax]
+            (if business
+              (when (:business/vat-registered business)
+                [{:href "/app/vat" :label "VAT" :icon (svgs/percent-badge)}])
+              [{:href "/app/payslip" :label "Payslip" :icon (svgs/document-text)}])
+            money)))
+
+(defn- more-nav
+  "Calendar, Goals and Insights, folded under More. Open when the
+   current page is one of them."
+  [uri]
+  (let [active? (some #(link-active? uri (:href %)) more-links)]
+    [:details (cond-> {:class "group mt-4 border-t border-zinc-200 pt-3"} active? (assoc :open true))
+     [:summary {:class "flex cursor-pointer list-none items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 [&::-webkit-details-marker]:hidden"}
+      "More"
+      [:svg {:class "h-3.5 w-3.5 transition-transform group-open:rotate-180" :viewBox "0 0 20 20" :fill "currentColor" :aria-hidden "true"}
+       [:path {:fill-rule "evenodd" :clip-rule "evenodd"
+               :d "M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"}]]]
+     [:nav {:class "mt-1 space-y-0.5"}
+      (for [item more-links]
+        (nav-link (:href item) (:label item) (:icon item) (link-active? uri (:href item))))]]))
 
 (defn- profile-switcher
   "Which profile the person is in (Personal or a business), shown to
@@ -156,6 +172,7 @@
          (nav-link (:href item) (:label item) (:icon item) (link-active? uri (:href item))))
        (when admin?
          (nav-link "/app/admin/users" "Users" (svgs/users) (link-active? uri "/app/admin/users")))]
+      (more-nav uri)
       [:div {:class "mt-auto pt-4 border-t border-zinc-200"}
        [:nav {:class "space-y-0.5 mb-4"}
         (nav-link "/app/plan" "Plan" (svgs/gift) (link-active? uri "/app/plan"))
@@ -195,7 +212,7 @@
 
 (defn mobile-bottom-nav [{:keys [uri] :as ctx}]
   [:nav {:class "md:hidden fixed bottom-0 left-0 right-0 z-20 bg-white border-t border-zinc-200 flex pb-[env(safe-area-inset-bottom)]"}
-   (for [item (filter :bottom? (app-links (data/session-business ctx)))]
+   (for [item (take 5 (app-links (data/session-business ctx)))]
      (bottom-tab (:href item) (:label item) (:icon item) (link-active? uri (:href item))))])
 
 (def ^:private drawer-toggle-actions
@@ -276,12 +293,15 @@
                  :d "M6 18L18 6M6 6l12 12"}]]]]
       [:div {:class "flex flex-col flex-1 px-3 py-5 overflow-y-auto"}
        (profile-switcher ctx (data/session-business ctx))
-       [:p {:class "px-3 mb-2 text-xs font-medium text-zinc-500"} "More"]
        [:nav {:class "space-y-0.5"}
-        (for [item (remove :bottom? (app-links (data/session-business ctx)))]
+        (for [item (drop 5 (app-links (data/session-business ctx)))]
           (nav-link (:href item) (:label item) (:icon item) (link-active? uri (:href item))))
         (when admin?
           (nav-link "/app/admin/users" "Users" (svgs/users) (link-active? uri "/app/admin/users")))]
+       [:p {:class "mt-2 px-3 mb-2 text-xs font-medium text-zinc-500"} "More"]
+       [:nav {:class "space-y-0.5"}
+        (for [item more-links]
+          (nav-link (:href item) (:label item) (:icon item) (link-active? uri (:href item))))]
        [:div {:class "mt-auto pt-4 border-t border-zinc-200"}
         [:nav {:class "space-y-0.5 mb-4"}
          (nav-link "/app/plan" "Plan" (svgs/gift) (link-active? uri "/app/plan"))

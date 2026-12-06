@@ -46,7 +46,7 @@
   (or month (subs period-end 0 7)))
 
 (defn month-href [m & [bank]]
-  (str "/app/spending?month=" m (when bank (str "&bank=" (name bank)))))
+  (str "/app/statements?month=" m (when bank (str "&bank=" (name bank)))))
 
 (defn month-label [s]
   (.format (java.time.YearMonth/parse (month-of s)) (DateTimeFormatter/ofPattern "MMMM yyyy")))
@@ -153,9 +153,21 @@
   [{:keys [over] :as cmp}]
   [:p {:class (str "mt-1 text-sm " (if (pos? over) "text-rose-700" "text-zinc-600"))} (verdict-text cmp)])
 
+(defn biggest-spend
+  "The spending category that took the most in these summaries, as
+   [name cents], or nil. Transfers between your own accounts aren't in
+   :categories, so they never count."
+  [summaries]
+  (when-let [[cat cents] (->> (mapcat :statement-summary/categories summaries)
+                              (reduce (fn [m [k v]] (update m k (fnil + 0) (or v 0))) {})
+                              (sort-by (comp - val))
+                              first)]
+    (when (pos? cents)
+      [(categorise/categories cat (name cat)) cents])))
+
 (defn- headline
-  "The month on show, in the same header card as every tab: spent, read
-   against the plan, with planned and spent as bars."
+  "The month on show, summed up: money out against the plan, money in, where
+   most of it went, and how much wasn't in the budget."
   [{:statement-summary/keys [bank money-out-cents money-in-cents transfers-in-cents transfers-out-cents
                              line-count checks-ok salary-cents budget-matches budgeted-cents] :as s}
    planned-expenses items-by-id]
@@ -170,21 +182,14 @@
                  (not whole?) {:text "Part of the month" :tone :neutral}
                  cmp (verdict-pill cmp)
                  :else {:text "No plan to compare" :tone :neutral})
-      :reading (cond
-                 (not whole?) (str "Only " (period-label s) " is on this statement, so it isn't compared with your plan yet.")
-                 cmp (verdict-text cmp)
-                 :else "Add your expenses on Budget to compare this month with a plan.")
       :tone (when over? :rose)
-      :picture (hero/bars {:title "Planned against spent"
-                           :rows [{:label "Planned" :value (if (pos? planned-expenses) (whole planned-expenses) "–")
-                                   :amount (max 0 planned-expenses) :cls "bg-zinc-400"}
-                                  {:label "Spent" :value (whole money-out-cents) :amount money-out-cents
-                                   :cls (if over? "bg-rose-500" "bg-brand-600")}]})
       :stats [["Money in" (whole money-in-cents) nil :money-in]
+              (if-let [[cat cents] (biggest-spend [s])]
+                ["Biggest spend" (str cat " · " (whole cents))]
+                ["Biggest spend" "–"])
               (if (seq budget-matches)
-                ["Paid to budget items" (whole (or budgeted-cents 0)) nil :in-budget]
-                ["Planned" (if (pos? planned-expenses) (utilities/whole->rands planned-expenses) "–") nil :planned])
-              ["Moved between your accounts" (whole (+ transfers-in-cents transfers-out-cents)) nil :own-accounts]]
+                ["Not in your budget" (whole (max 0 (- money-out-cents (or budgeted-cents 0)))) nil :not-in-budget]
+                ["Planned" (if (pos? planned-expenses) (utilities/whole->rands planned-expenses) "–") nil :planned])]
       :footer (when-not checks-ok
                 [:p {:role "alert" :class "mt-4 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-800"}
                  "This statement's own totals did not match what greed read, so some lines may be missing. Treat these numbers as a guide."])})))
@@ -542,7 +547,7 @@
                           (if (pos? over) "text-rose-700" "text-zinc-900"))}
           (str (whole (Math/abs (long over))) (if (pos? over) " over plan" " under plan"))]
          (verdict cmp)
-         (link (month-href month) (str "See " (month-label (first in-month)) " in Spending"))]]
+         (link (month-href month) (str "See " (month-label (first in-month)) " in Statements"))]]
 
        month
        [:div
@@ -554,39 +559,31 @@
        [:div
         [:p {:class "mt-5 text-sm text-zinc-600"}
          "No bank statement covers all of this month, so there is nothing to compare with the plan yet."]
-        (link "/app/banking" "Go to Banking")]
+        (link "/app/statements" "Go to Statements")]
 
        (seq summaries)
        [:div
         [:p {:class "mt-5 text-sm text-zinc-600"}
          "Your statements only cover part of a month so far. Upload one that covers a full month to compare it with your plan."]
-        (link "/app/banking" "Go to Banking")]
+        (link "/app/statements" "Go to Statements")]
 
        :else
        [:div
         [:p {:class "mt-5 text-sm text-zinc-600"}
          "Upload a bank statement to see what you actually spent against this plan, by month and by category."]
-        (link "/app/banking" "Upload a statement")])]))
+        (link "/app/statements" "Upload a statement")])]))
 
 ;; ---------------------------------------------------------------------------
 ;; Page and actions
 
-(defn- manage-link
-  "Uploads and the statement history live on Banking."
-  []
-  [:a {:href "/app/banking"
-       :class "group flex items-center justify-between gap-4 rounded-lg bg-white p-5 ring-1 ring-zinc-200/70 transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"}
-   [:span {:class "min-w-0"}
-    [:span {:class "block text-sm font-semibold text-zinc-900"} "Upload or manage statements"]
-    [:span {:class "block text-xs text-zinc-500"} "Statements, the months each bank covers, and bank fees are on Banking."]]
-   [:span {:aria-hidden "true" :class "text-zinc-400 transition-transform group-hover:translate-x-1"} "→"]])
-
-(defn page
-  "GET /app/spending: the chosen business's months, or the personal ones."
-  [{:keys [params] :as ctx} & {:keys [error]}]
+(defn month-view
+  "The month on show from the statements, for the Statements page: the month
+   switcher and its summary, then how it compares with the budget, where it
+   went, and the month's payers and payees. `upload` goes right after the
+   summary. Nil when there are no statements yet."
+  [{:keys [params] :as ctx} summaries upload]
   (let [owner     (data/owner ctx)
         business  (data/session-business ctx)
-        summaries (data/get-statement-summaries ctx owner)
         latest    (selected-summary summaries params)
         items     (data/get-owner-budget-items ctx owner)
         ;; compared with the plan for the month on show
@@ -594,35 +591,22 @@
         items-by-id (into {} (map (juxt :xt/id identity)) month-items)
         has-references? (boolean (some :budget-item/reference items))
         {:keys [total-expenses]} (data/get-budget-data month-items)]
-    (ui/app
-     ctx
-     [:div {:class "space-y-7"}
-      (headers/pages-heading ["Spending"]
-                             (if business
-                               (str "Where " (:business/name business) "'s money actually went, from its bank statements.")
-                               "Where your money actually went, from your bank statements."))
-      (if latest
-        [:<>
-         (month-switcher summaries latest)
-         (headline latest (or total-expenses 0) items-by-id)
-         (budget-items-card latest items-by-id has-references?)
-         [:div {:class "grid grid-cols-1 gap-6 lg:grid-cols-2"}
-          (category-chart latest)
-          [:div {:class "space-y-6"}
-           (callouts latest)
-           (merchants latest)]]
-         ;; add the month's payers and payees to the budget from here
-         [:div {:class "grid grid-cols-1 gap-6 lg:grid-cols-2"}
-          (money-in-card latest items (some? business))
-          (money-out-card latest items (some? business))]
-         (month-on-month summaries latest)
-         (manage-link)]
-        [:<>
-         [:section {:class "rounded-lg bg-white ring-1 ring-zinc-200/70 px-6 py-6 sm:px-8 sm:py-7"}
-          [:h2 {:class "text-2xl font-semibold tracking-[-0.02em] text-zinc-900"} (if business "See where the business's money went" "See where your money went")]
-          [:p {:class "mt-2 max-w-[60ch] text-[15px] leading-relaxed text-zinc-700"}
-           "Your budget is the plan. A bank statement shows what happened. Upload one and greed shows your spending by category, what it cost in fees, where you spent the most, and how it compares with your plan."]]
-         [:div (shared/btn :variant :dark :size :md :href "/app/banking" "Upload a statement on Banking")]])])))
+    (when latest
+      [:<>
+       (month-switcher summaries latest)
+       (headline latest (or total-expenses 0) items-by-id)
+       upload
+       (budget-items-card latest items-by-id has-references?)
+       [:div {:class "grid grid-cols-1 gap-6 lg:grid-cols-2"}
+        (category-chart latest)
+        [:div {:class "space-y-6"}
+         (callouts latest)
+         (merchants latest)]]
+       ;; add the month's payers and payees to the budget from here
+       [:div {:class "grid grid-cols-1 gap-6 lg:grid-cols-2"}
+        (money-in-card latest items (some? business))
+        (money-out-card latest items (some? business))]
+       (month-on-month summaries latest)])))
 
 (defn add-income
   "POST /app/spending/add-income: add one of the month's payers to the
@@ -635,7 +619,7 @@
                           %)
                        (data/get-statement-summaries ctx owner))
         payer    (some #(when (= (:payer params) (:name %)) %) (:statement-summary/income-payees s))
-        back     (str "/app/spending?month=" (:month params) "&bank=" (:bank params))]
+        back     (str "/app/statements?month=" (:month params) "&bank=" (:bank params))]
     (if (and payer (not (str/blank? (:name payer))))
       (do (data/upsert-budget-item (assoc ctx :params {:title (subs (:name payer) 0 (min 80 (count (:name payer))))
                                                        :from-statement (:month params)
@@ -658,7 +642,7 @@
                     (data/get-statement-summaries ctx owner))
         p     (some #(when (= (:payee params) (:text %)) %) (:statement-summary/payees s))
         nm    (some-> p payee-name)
-        back  (str "/app/spending?month=" (:month params) "&bank=" (:bank params))]
+        back  (str "/app/statements?month=" (:month params) "&bank=" (:bank params))]
     (if (and p (not (str/blank? nm)))
       (do (data/upsert-budget-item
            (assoc ctx :params {:title (subs nm 0 (min 80 (count nm)))
@@ -677,11 +661,11 @@
   [{:keys [params] :as ctx}]
   (let [{:keys [needs-upload]} (data/sync-statement-summaries ctx (data/owner ctx))]
     {:status 303
-     :headers {"location" (str "/app/spending?alert=" (if (pos? needs-upload) "budget-synced-partly" "budget-synced")
+     :headers {"location" (str "/app/statements?alert=" (if (pos? needs-upload) "budget-synced-partly" "budget-synced")
                                (when-let [m (not-empty (:month params))] (str "&month=" m))
                                (when-let [b (not-empty (:bank params))] (str "&bank=" b)))}}))
 
 (defn delete [ctx]
   (data/delete-statement-summary ctx)
   {:status 303
-   :headers {"location" "/app/banking?alert=statement-removed"}})
+   :headers {"location" "/app/statements?alert=statement-removed"}})

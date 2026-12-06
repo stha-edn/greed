@@ -126,11 +126,12 @@
    (when sub [:p {:class "mt-0.5 truncate text-xs text-zinc-500"} sub])])
 
 (defn month-hero
-  "This month from the bank statements, in the same header card as every
-   tab: spent, read against the plan, planned and spent as bars, and money
-   in, out and the net. The same for every profile; `who` words it."
-  [{:keys [month whole? summaries]} items-by-id planned-expenses who]
-  (let [{:keys [spent planned over linked? budgeted unplanned] :as cmp}
+  "Home's hero: this month from the bank statements, summed up. Money out
+   against the plan, money in, what's left, and what's coming up next.
+   `next-row` is the first of Home's coming-up rows ({:what :due}), or nil.
+   The same for every profile; `who` words it."
+  [{:keys [month whole? summaries]} items-by-id planned-expenses who & {:keys [next-row]}]
+  (let [{:keys [spent planned over] :as cmp}
         (spending/compare-with-budget summaries items-by-id planned-expenses)
         in    (reduce + 0 (map :statement-summary/money-in-cents summaries))
         net   (- in spent)
@@ -143,40 +144,29 @@
                  (not (pos? planned)) {:text "No plan to compare" :tone :neutral}
                  (not whole?) {:text "Part of the month" :tone :neutral}
                  :else (spending/verdict-pill cmp))
-      :reading (cond
-                 (not (pos? planned)) (str "Add " (:possessive who) " costs on Budget to compare this month with a plan.")
-                 (not whole?) "Only part of this month is on the statements, so it isn't compared with the plan yet."
-                 :else (spending/verdict-text cmp))
       :tone (when over? :rose)
-      :picture (hero/bars {:title "Planned against spent"
-                           :rows [{:label "Planned" :value (whole planned) :amount planned :cls "bg-zinc-400"}
-                                  {:label "Spent" :value (whole spent) :amount spent :cls (if over? "bg-rose-500" "bg-brand-600")}]
-                           :note (when linked?
-                                   (str (whole budgeted) " paid items already in the budget, " (whole unplanned) " went on everything else."))})
       :stats [["Money in" (whole in) nil :money-in]
-              ["Money out" (whole spent) nil :money-out]
-              ["Left over" (str (when (neg? net) "−") (whole (Math/abs (long net)))) (when (neg? net) "text-rose-700") :left-over]]
+              ["Left over" (str (when (neg? net) "−") (whole (Math/abs (long net)))) (when (neg? net) "text-rose-700") :left-over]
+              ["Coming up next" (if-let [{:keys [what due]} next-row]
+                                  (str what " · " (.format ^java.time.LocalDate due (DateTimeFormatter/ofPattern "d MMM")))
+                                  "Nothing yet")]]
       :footer [:div {:class "mt-5 flex justify-end"}
-               [:a {:href (str "/app/spending?month=" month)
+               [:a {:href (str "/app/statements?month=" month)
                     :class "inline-flex items-center gap-1 rounded-md text-sm font-medium text-zinc-900 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"}
-                (str "See " (month-name month "MMMM") " in Spending") [:span {:aria-hidden "true"} "→"]]]})))
+                (str "See " (month-name month "MMMM") " in Statements") [:span {:aria-hidden "true"} "→"]]]})))
 
 (defn empty-hero
   "No statements yet: the plan in brief and the way in."
   [{:keys [total-income total-expenses total-savings]} who]
   (let [left (- total-income total-expenses total-savings)]
-    [:section {:class (str card " px-6 py-6 sm:px-8 sm:py-7")}
-     [:h2 {:class "text-sm font-medium text-zinc-500"} "This month"]
-     [:p {:class "mt-3 max-w-[36ch] text-2xl font-semibold tracking-[-0.02em] text-zinc-900"}
-      (str "See where " (:possessive who) " money actually goes.")]
-     [:p {:class "mt-2 max-w-[60ch] text-sm text-zinc-600"}
-      (if (pos? total-income)
-        (str "The budget plans " (rands total-income) " in and " (rands (+ total-expenses total-savings))
-             " out each month, leaving " (rands left) ". Upload a bank statement to compare it with what happened.")
-        "Plan the month in Budget, then upload a bank statement to compare it with what happened.")]
-     [:div {:class "mt-5 flex flex-wrap gap-3"}
-      (shared/btn :variant :dark :size :md :href "/app/banking" "Upload a statement")
-      (shared/btn :variant :outline :size :md :href "/app/finances/" "Open Budget")]]))
+    (hero/empty-card
+     {:label "This month"
+      :title (str "See where " (:possessive who) " money actually goes.")
+      :body (if (pos? total-income)
+              (str "The budget plans " (rands total-income) " in and " (rands (+ total-expenses total-savings))
+                   " out each month, leaving " (rands left) ". Upload a bank statement to compare it with what happened.")
+              "Plan the month in Budget, then upload a bank statement to compare it with what happened.")
+      :actions [["Upload a statement" "/app/statements"] ["Open Budget" "/app/finances/"]]})))
 
 (defn plan-card
   "The monthly plan from the budget: income, expenses and savings (a

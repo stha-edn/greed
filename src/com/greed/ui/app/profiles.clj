@@ -146,7 +146,7 @@
   [{:keys [session params] :as ctx}]
   (if-let [business-id (data/accept-invite! ctx (:uid session) (parse-uuid (str (:invite-id params))))]
     (if (plans/business-allowed? ctx (:uid session) business-id)
-      (redirect "/app?alert=invite-accepted" (assoc session :business-id business-id))
+      (redirect "/app/tax?alert=invite-accepted" (assoc session :business-id business-id))
       (redirect "/app/plan?alert=need-business" (dissoc session :business-id)))
     (redirect "/app/choose?error=invite-gone")))
 
@@ -167,7 +167,7 @@
       (redirect "/app/plan?alert=need-business")
       (if error
       (redirect (str "/app/choose?error=" (name error) "#add-business"))
-      (redirect "/app?alert=business-added" (assoc session :business-id business-id))))))
+      (redirect "/app/tax?alert=business-added" (assoc session :business-id business-id))))))
 
 (defn choose
   "POST /app/choose: switch to the chosen profile. A business the person is
@@ -178,7 +178,7 @@
     (if (and business (not (plans/business-allowed? ctx (:uid session) (:xt/id business))))
       (redirect "/app/plan?alert=need-business" (dissoc session :business-id))
       {:status 303
-       :headers {"location" "/app"}
+       :headers {"location" "/app/tax"}
        :session (if business
                   (assoc session :business-id (:xt/id business))
                   (dissoc session :business-id))})))

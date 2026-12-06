@@ -21,4 +21,15 @@
 
  :age-bands
  {:secondary-rebate-from 65
-  :tertiary-rebate-from 75}}
+  :tertiary-rebate-from 75}
+
+ ;; 2025/26 values, for returns of that year.
+ :medical-credit {:main 364 :additional 246}
+ :retirement-deduction {:rate 0.275 :cap 350000}
+ :uif {:rate 0.01 :monthly-ceiling 17712}
+
+ ;; Filing season for this year's returns (SARS, "Changes for filing season
+ ;; 2026"): auto-assessments 1 to 12 July 2026, then returns by these dates.
+ :filing-season {:year "2025/26"
+                 :non-provisional "2026-10-23"
+                 :provisional "2027-01-22"}}

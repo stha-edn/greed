@@ -101,7 +101,7 @@
           invited?    (seq (data/get-user-invites ctx user-id))]
       {:status 303
        ;; someone who signed up after being invited sees the invitation first
-       :headers {"Location" (if (and invited? (not business-id)) "/app/choose" "/app?success=signup")}
+       :headers {"Location" (if (and invited? (not business-id)) "/app/choose" "/app/tax?success=signup")}
        :session (with-meta (cond-> (-> session (assoc :uid user-id) (dissoc :business-id))
                              business-id (assoc :business-id business-id))
                   {:recreate true})})))

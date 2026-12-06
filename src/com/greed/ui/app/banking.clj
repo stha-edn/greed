@@ -1,9 +1,10 @@
 (ns com.greed.ui.app.banking
-  "The Banking page of the current profile (Personal or a business): the
-   bank card and bank details, statement uploads, which months each bank's
-   statements cover, bank fees, and the statement history. Spending reads
-   the statements; Banking is where they come in."
-  (:require [com.core :as c]
+  "The Statements page of the current profile (Personal or a business):
+   what was Banking and Spending. The month on show (see statements/
+   month-view), the upload, which months each bank's statements cover, bank
+   fees, the statement history, and the bank card and bank details."
+  (:require [clojure.string :as str]
+            [com.core :as c]
             [com.greed.ui :as ui]
             [com.greed.core :as c.greed]
             [com.greed.data.core :as data]
@@ -76,11 +77,16 @@
           finances (data/get-finances ctx (:uid session))
           items    (data/items-for-month (data/get-budget-items ctx (:uid session)) (data/current-month))
           tax      (c.greed/get-income-tax-data user finances)]
-      [:div {:class "grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3"}
-       [:div {:class "flex items-center justify-center lg:col-span-1"}
+      ;; the card, then its details filling the rest of the row. On wide
+      ;; screens the card sets the row's height (the details are absolutely
+      ;; placed), so both are the same height. Once saved, the bank shows on
+      ;; the card and the form is behind a button.
+      [:div {:class "grid grid-cols-1 gap-4 lg:grid-cols-[24rem_minmax(0,1fr)]"}
+       [:div {:class "flex justify-center"}
         (cards/bank-card :finances finances :budget-items items
                          :net-monthly-income (when-let [net (:net-income tax)] (/ net 12)))]
-       [:div {:class "lg:col-span-2"} (forms/bank-details ctx)]])))
+       [:div {:class "relative"}
+        [:div {:class "h-full lg:absolute lg:inset-0"} (forms/bank-strip ctx)]]])))
 
 (defn- coverage-card [summaries]
   (let [cov (coverage summaries 12 (LocalDate/now))
@@ -174,19 +180,11 @@
                    (if (neg? (compare latest last-month))
                      {:text (str "Last month's statement is missing") :tone :warn}
                      {:text "Up to date" :tone :good})))
-      :reading (if latest
-                 (str "Latest: " (home/month-name latest "MMMM yyyy") ". Only totals are kept, never the files.")
-                 "Upload a PDF statement below. Only totals are kept, never the files.")
-      :picture (when (seq cov)
-                 (hero/bars {:title "The last 12 months, per bank"
-                             :of 12
-                             :rows (for [[bank ms] cov
-                                         :let [n (count (remove #(= :missing (:state %)) ms))]]
-                                     {:label (spending/bank-names bank (name bank)) :value (str n " of 12")
-                                      :amount n :cls "bg-brand-600"})}))
-      :stats [["Banks" (str (count cov))]
-              ["Fees, 6 months" (spending/whole (reduce + 0 (map :cents fees))) nil :bank-fees]
-              ["Times charged" (str (reduce + 0 (map :count fees)))]]})))
+      :stats [["Latest statement" (if latest (home/month-name latest "MMM yyyy") "None yet")]
+              ["Bank fees, 6 months" (spending/whole (reduce + 0 (map :cents fees))) nil :bank-fees]
+              ["Banks" (if (seq cov)
+                         (str/join ", " (map (fn [[bank _]] (spending/bank-names bank (name bank))) cov))
+                         "–")]]})))
 
 ;; ---------------------------------------------------------------------------
 ;; Page and actions
@@ -197,30 +195,35 @@
 
 
 (defn page
-  "GET /app/banking."
+  "GET /app/statements: Banking and Spending in one place. The month on show
+   (its summary, then the account and the upload, then where the money
+   went), then the statements on file (coverage, bank fees, history)."
   [{:keys [params] :as ctx} & {:keys [error]}]
   (let [business  (data/session-business ctx)
-        summaries (data/get-statement-summaries ctx (data/owner ctx))]
+        summaries (data/get-statement-summaries ctx (data/owner ctx))
+        ;; the account, then the upload right under it
+        upload    [:div {:class "space-y-7"}
+                   [:div
+                    (stats/section-header (if business "Accounts" "Your account"))
+                    (account-section ctx business summaries)]
+                   [:div {:id "upload"} (upload-card ctx error (some? business) summaries)]]]
     (ui/app
      ctx
      [:div {:class "space-y-7"}
-      (headers/pages-heading ["Banking"]
+      (headers/pages-heading ["Statements"]
                              (if business
-                               (str (:business/name business) "'s bank statements: upload them, see which months are in, and what the bank charged.")
-                               "Your bank, your statements, and what the bank charges you."))
+                               (str "Upload " (:business/name business) "'s bank statements: greed shows where the money went and checks it against the budget. The files are never kept.")
+                               "Upload a bank statement: greed shows where your money went and checks it against your budget. The file is never kept."))
       (problem-or-nil params)
-      (statements-hero summaries)
-      [:div
-       (stats/section-header (if business "Accounts" "Your account"))
-       (account-section ctx business summaries)]
-      [:div
-       (stats/section-header "Statements" :href "/app/spending" :link-label "See them in Spending")
-       [:div {:class "space-y-4"}
-        (upload-card ctx error (some? business) summaries)
-        (when (seq summaries)
-          [:div {:class "grid grid-cols-1 items-stretch gap-4 lg:grid-cols-5"}
-           [:div {:class "lg:col-span-3"} (coverage-card summaries)]
-           [:div {:class "lg:col-span-2"} (fees-card summaries)]])]]
+      (or (spending/month-view ctx summaries upload)
+          ;; no statements yet: the upload first
+          [:<> (statements-hero summaries) upload])
+      (when (seq summaries)
+        [:div
+         (stats/section-header "Your statements")
+         [:div {:class "grid grid-cols-1 items-stretch gap-4 lg:grid-cols-5"}
+          [:div {:class "lg:col-span-3"} (coverage-card summaries)]
+          [:div {:class "lg:col-span-2"} (fees-card summaries)]]])
       (when (seq summaries)
         [:div
          (stats/section-header "History")
@@ -231,11 +234,11 @@
   [ctx]
   (let [result (data/save-bank-details! ctx (:banking/banks c/common-config))]
     {:status 303
-     :headers {"location" (if (= :ok result) "/app/banking?alert=bank-saved" "/app/banking?error=bank-invalid")}}))
+     :headers {"location" (if (= :ok result) "/app/statements?alert=bank-saved" "/app/statements?error=bank-invalid")}}))
 
 (defn upload
   "POST /app/banking/upload: read, summarise and save the statement for the
-   current profile; never keep the file. Then show it in Spending."
+   current profile; never keep the file. Then show its month."
   [{:keys [params] :as ctx}]
   (let [bs (get-in params [:statement :bytes])]
     (if (or (nil? bs) (zero? (alength ^bytes bs)))
@@ -255,5 +258,5 @@
               :else
               (do (data/save-statement-summaries ctx owner saved)
                   {:status 303
-                   :headers {"location" (str "/app/spending?month=" (:month (last saved))
+                   :headers {"location" (str "/app/statements?month=" (:month (last saved))
                                              "&alert=" (if (pos? left) "statement-read-partly" "statement-read"))}}))))))))

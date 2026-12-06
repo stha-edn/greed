@@ -20,6 +20,7 @@
 
  :alert/user-saved "Your account details were saved."
  :alert/finances-saved "Your salary and payday were saved."
+ :alert/salary-saved "Your salary and deductions were saved."
  :alert/tax-profile-saved "Your tax details were saved."
  :alert/budget-item-saved "The budget item was saved."
  :alert/made-monthly "The item is now monthly and counts in every month."

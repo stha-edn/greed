@@ -10,15 +10,15 @@
   [:section {:id "get" :class "container mx-auto px-6 py-20 lg:py-24" :aria-labelledby "get-h"}
    [:div {:class "grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]"}
     [:div
-     (m/section-head {:kicker "What greed does" :id "get-h" :title "One calm place for your money."})
+     (m/section-head {:kicker "What greed does" :id "get-h" :title "Your tax first, then your money."})
      [:a {:href "/#features" :class (str "enter mt-6 inline-flex items-center gap-1.5 text-[15px] font-semibold " m/link-ink)}
       "See it in action on the home page" [:span {:aria-hidden "true"} "→"]]]
     [:ol {:class "grid grid-cols-1 gap-4 sm:grid-cols-2"}
      (for [[i [t l]] (map-indexed vector
-                                  [["Understand what you earn" "Take-home pay and tax on the SARS tables."]
-                                   ["See where it went" "Bank statements read and sorted for you."]
-                                   ["Plan before payday" "A budget for every month."]
-                                   ["Run the business too" "VAT, company tax and a team, in the same account."]])]
+                                  [["Know what SARS takes" "Your payslip read, the PAYE checked, your deductions applied."]
+                                   ["File with confidence" "Simulate your ITR12 and see a refund or a bill before you file."]
+                                   ["See where the rest went" "Bank statements read and sorted for you."]
+                                   ["Run the business too" "Company tax, VAT and SARS dates, in the same account."]])]
        [:li {:class "enter rounded-2xl bg-zinc-50 p-5 ring-1 ring-zinc-200/70" :style {"--d" (str (* 60 i) "ms")}}
         [:p {:class "text-sm font-semibold tabular-nums text-brand-600"} (str "0" (inc i))]
         [:p {:class "mt-1 font-semibold text-zinc-900"} t]
@@ -31,7 +31,7 @@
      (m/page-hero
       {:kicker "About greed"
        :title "We built the plan we wished we had."
-       :line "greed was started by a small South African team who got tired of guessing their way through tax, budgets and payday. So we built one calm, private place that reads your bank statements, shows what you earn and what SARS takes, and plans the rest. Then we built the same for the businesses we run."
+       :line "greed was started by a small South African team who got tired of guessing their way through tax. So we built one calm, private place that reads your payslip, shows what SARS takes and what you can claim back, and reads your bank statements to plan the rest. Then we built the same for the businesses we run."
        :actions [[:a {:href "/team" :class m/btn-white} "Meet the team" [:span {:aria-hidden "true"} "→"]]
                  [:a {:href "#why" :class m/btn-glass} "Read our story"]]
        :aside [:dl {:class "grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1"}

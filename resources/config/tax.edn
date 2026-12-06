@@ -20,4 +20,16 @@
 
  :age-bands
  {:secondary-rebate-from 65
-  :tertiary-rebate-from 75}}
+  :tertiary-rebate-from 75}
+
+ ;; Medical scheme fees tax credit, per month: the main member and the first
+ ;; dependant each get :main, every further dependant :additional.
+ :medical-credit {:main 376 :additional 254}
+
+ ;; Pension, provident and RA contributions: deductible up to :rate of
+ ;; remuneration, at most :cap a year.
+ :retirement-deduction {:rate 0.275 :cap 430000}
+
+ ;; UIF: the employee pays :rate of remuneration up to :monthly-ceiling
+ ;; (R17,712 since 1 June 2021, so at most R177.12 a month).
+ :uif {:rate 0.01 :monthly-ceiling 17712}}

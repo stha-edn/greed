@@ -134,7 +134,7 @@
                     db (xt/db node)
                     user (data/get-user {:biff/db db} uid)]
                 (is (= 303 (:status resp)))
-                (is (= "/app?success=signin" (get-in resp [:headers "location"])))
+                (is (= "/app/tax?success=signin" (get-in resp [:headers "location"])))
                 (is (= uid (get-in resp [:session :uid])))
                 (is (:valid? (auth/validate-password? "new-pass" (:user/password user))))
                 (is (nil? (:user/password-reset-token user)))))
@@ -996,6 +996,13 @@
             (is (str/includes? h "Personal"))
             (is (str/includes? h "Add a business"))
             (is (str/includes? h "/app/choose?add=1"))))
+        (testing "Home, then Tax; Calendar, Goals and Insights are under More"
+          (let [h (html {:uid uid})
+                at #(str/index-of h %)]
+            (is (< (at "href=\"/app\"") (at "/app/tax") (at "/app/statements") (at "/app/finances/")))
+            (is (< (at "/app/finances/") (at ">More<")))
+            (is (< (at ">More<") (at "/app/calendar")))
+            (is (< (at ">More<") (at "/app/insights")))))
         (testing "once they add one, they land in it and can switch"
           (let [{:keys [business-id]} (data/add-business! (fresh node) uid {:business-name "Side Co" :entity-type "pty-ltd"})]
             (xt/sync node)
@@ -1053,10 +1060,20 @@
           (xt/sync node)
           (is (= [:fnb 40000 25] ((juxt :finances/bank :finances/salary :finances/payday) (fin))))
           (is (some? (data/get-salary-budget-item (fresh node) uid))))
+        (testing "the Salary item is the take-home pay after PAYE and UIF"
+          ;; R480,000 a year: 79,998 + 31% over 383,100, less 17,820 = 92,217
+          ;; (7,684.75 a month); UIF 177.12; 40,000 - both = 32,138.13
+          (is (= 32138 (:budget-item/amount (data/get-salary-budget-item (fresh node) uid)))))
         (testing "changing bank keeps salary"
           (data/save-bank-details! (ctx {:bank "standard-bank"}) banks)
           (xt/sync node)
-          (is (= [:standard-bank nil 40000] ((juxt :finances/bank :finances/account-type :finances/salary) (fin)))))))))
+          (is (= [:standard-bank nil 40000] ((juxt :finances/bank :finances/account-type :finances/salary) (fin)))))
+        (testing "once saved, Banking shows the bank and a button, not the form"
+          (let [h (rum/render-static-markup ((requiring-resolve 'com.greed.ui.components.forms/bank-strip)
+                                             (assoc (fresh node) :session {:uid uid})))]
+            (is (str/includes? h "Standard Bank"))
+            (is (str/includes? h "Change bank"))
+            (is (str/includes? h "bank-modal"))))))))
 
 (deftest banking-coverage-and-fees-test
   (let [coverage (requiring-resolve 'com.greed.ui.app.banking/coverage)
@@ -1250,7 +1267,7 @@
                                        :user/lastname "P" :user/active true}])]
       (let [ctx #(assoc (fresh node) :session {:uid uid} :uri "/app/plan" :params {})]
         (is (str/includes? (rum/render-static-markup (plan/page (ctx))) "Try free for 14 days"))
-        (is (= "/app?alert=trial-started" (get-in (plan/start-trial (ctx)) [:headers "location"])))
+        (is (= "/app/tax?alert=trial-started" (get-in (plan/start-trial (ctx)) [:headers "location"])))
         (xt/sync node)
         (is (= "/app/plan?alert=trial-used" (get-in (plan/start-trial (ctx)) [:headers "location"])))
         (let [html (rum/render-static-markup (plan/page (ctx)))]
@@ -1366,7 +1383,7 @@
                                                          :metadata {:user_id (str uid)}
                                                          :customer {:customer_code "CUS_9"}
                                                          :plan_object {:plan_code "PLN_pm" :name "greed Premium monthly"}}})]
-          (is (= "/app?alert=plan-active"
+          (is (= "/app/tax?alert=plan-active"
                  (get-in (billing/return (billing-ctx node {:session {:uid uid} :params {:reference "r2"}})) [:headers "location"])))
           (xt/sync node)
           (is (= :premium (plans/tier (fresh node) uid))))))))
@@ -1603,3 +1620,221 @@
             (with-redefs [paystack/disable! (constantly {:error "down"})]
               (is (= "/app/settings?alert=cancel-failed#subscription" (go! billing/cancel)))
               (is (= :active (status))))))))))
+
+(deftest salary-and-deductions-test
+  (let [uid  #uuid "eeeeeeee-7a7a-0000-0000-000000000001"
+        save (requiring-resolve 'com.greed.ui.app.salary/save)
+        est  (requiring-resolve 'com.greed.ui.app.salary/estimate)
+        strip (requiring-resolve 'com.greed.ui.app.salary/strip)
+        form {:salary "30000" :payday "25" :pension-monthly "2,250" :medical-monthly "2000"
+              :medical-dependants "1" :medical-from-salary "on"
+              :other-name ["Union" "" "Loan"] :other-amount ["150" "" "abc"] :next "/app/tax"}]
+    (testing "the form is read in whole rands; empty and bad rows are dropped"
+      (is (= {:salary 30000 :payday 25 :pension 2250 :fringe 0 :medical 2000 :dependants 1
+              :medical-from-salary? true :ra-annual 0 :ra-from-salary? false
+              :others [{:name "Union" :amount 150}] :take-home nil :payslip nil}
+             (data/read-payslip-form form)))
+      (is (= [{:name "Union" :amount 150}]
+             (:others (data/read-payslip-form {:other-name "Union" :other-amount "150.40"}))))
+      (is (= 1 (:payday (data/read-payslip-form {:payday ""})))))
+    (with-open [node (test-xtdb-node [{:xt/id uid :user/email "pay@example.com" :user/password "x" :user/firstname "P"
+                                       :user/lastname "S" :user/age 30 :user/active true}])]
+      (let [ctx    #(assoc (fresh node) :session {:uid uid} :params %)
+            salary #(:budget-item/amount (data/get-salary-budget-item (fresh node) uid))]
+        (testing "saving keeps it all, and the Salary item is the take-home estimate"
+          (let [resp (save (ctx form))]
+            (is (= "/app/payslip?alert=salary-saved" (get-in resp [:headers "location"]))))
+          (xt/sync node)
+          (let [f  (data/get-finances (fresh node) uid)
+                tp (data/get-tax-profile (fresh node) uid)]
+            (is (= [30000 25 2250 [{:name "Union" :amount 150}]]
+                   ((juxt :finances/salary :finances/payday :finances/pension-monthly :finances/other-deductions) f)))
+            (is (= [2000 1 true] ((juxt :tax-profile/medical-monthly :tax-profile/medical-dependants
+                                        :tax-profile/medical-from-salary?) tp))))
+          ;; 30,000 - PAYE 3,344 - UIF 177.12 - 2,250 - 2,000 - 150 (see payslip-test)
+          (is (= 22079 (salary))))
+        (testing "a take-home amount from the payslip is used instead, until it's cleared"
+          (save (ctx (assoc form :take-home "21000")))
+          (xt/sync node)
+          (is (= 21000 (salary)))
+          (is (= 21000 (:finances/take-home (data/get-finances (fresh node) uid))))
+          (save (ctx (assoc form :take-home "")))
+          (xt/sync node)
+          (is (= 22079 (salary)))
+          (is (nil? (:finances/take-home (data/get-finances (fresh node) uid)))))
+        (testing "the live estimate and the strip show the same take-home pay"
+          (let [h (rum/render-static-markup (est (ctx form)))]
+            (is (str/includes? h "Take-home pay"))
+            (is (str/includes? h "R22,078.88")))
+          (let [h (rum/render-static-markup (strip (ctx {}) "/app/finances/"))]
+            (is (str/includes? h "Salary and deductions"))
+            (is (str/includes? h "R22,079"))))
+        (testing "the Payslip page sums it up above the form"
+          (let [h (rum/render-static-markup ((requiring-resolve 'com.greed.ui.app.salary/page)
+                                             (assoc (ctx {}) :uri "/app/payslip")))]
+            (is (str/includes? h "take-home a month"))
+            (is (str/includes? h "R22,079"))
+            (is (str/includes? h "salary-form"))))
+        (testing "Tax only links to the Payslip page"
+          (let [h (rum/render-static-markup ((requiring-resolve 'com.greed.ui.app.salary/tax-link) (ctx {})))]
+            (is (str/includes? h "R30,000"))
+            (is (str/includes? h "pension, medical aid, other deductions"))
+            (is (str/includes? h "/app/payslip"))))
+        (testing "saving always goes back to Payslip"
+          (is (= "/app/payslip?alert=salary-saved"
+                 (get-in (save (ctx (assoc form :next "https://evil.example"))) [:headers "location"]))))))))
+
+(defn- text->pdf
+  "A one-page PDF with these lines, for upload tests."
+  ^bytes [lines]
+  (with-open [doc (org.apache.pdfbox.pdmodel.PDDocument.)]
+    (let [page (org.apache.pdfbox.pdmodel.PDPage.)
+          font (org.apache.pdfbox.pdmodel.font.PDType1Font.
+                org.apache.pdfbox.pdmodel.font.Standard14Fonts$FontName/HELVETICA)]
+      (.addPage doc page)
+      (with-open [cs (org.apache.pdfbox.pdmodel.PDPageContentStream. doc page)]
+        (.beginText cs)
+        (.setFont cs font (float 8))
+        (.newLineAtOffset cs (float 30) (float 800))
+        (doseq [l lines]
+          (.showText cs l)
+          (.newLineAtOffset cs (float 0) (float -11)))
+        (.endText cs))
+      (let [out (java.io.ByteArrayOutputStream.)]
+        (.save doc out)
+        (.toByteArray out)))))
+
+(deftest payslip-upload-test
+  (let [uid    #uuid "eeeeeeee-7b7b-0000-0000-000000000001"
+        upload (requiring-resolve 'com.greed.ui.app.salary/upload)
+        sample @(requiring-resolve 'com.greed.payslips-test/sample)]
+    (with-open [node (test-xtdb-node [{:xt/id uid :user/email "slip@example.com" :user/password "x" :user/firstname "S"
+                                       :user/lastname "U" :user/age 30 :user/active true}
+                                      {:xt/id (random-uuid) :finances/user-id uid :finances/salary 1000 :finances/payday 25}])]
+      (let [ctx #(assoc (fresh node) :session {:uid uid} :params %)
+            html #(rum/render-static-markup (upload (ctx %)))]
+        (testing "a PaySpace payslip fills the form, keeping payday, and saves nothing"
+          (let [h (html {:payslip {:bytes (text->pdf (str/split-lines sample))}})]
+            (is (str/includes? h "From your March - 2026 payslip"))
+            (is (str/includes? h "From payslip"))
+            (is (str/includes? h "Not on your payslip"))
+            (is (str/includes? h "name=\"slip-salary\" value=\"42500\""))
+            (is (str/includes? h "value=\"42500\""))
+            (is (str/includes? h "value=\"28123\""))
+            (is (str/includes? h "Staff Loan"))
+            (is (str/includes? h "value=\"25\""))
+            (is (= 1000 (:finances/salary (data/get-finances (fresh node) uid))))))
+        (testing "anything else says why, and leaves the form as it was"
+          (let [h (html {:payslip {:bytes (.getBytes "hello")}})]
+            (is (str/includes? h "isn&#x27;t a PDF"))
+            (is (str/includes? h "value=\"1000\"")))
+          (is (str/includes? (html {}) "Choose your payslip PDF first")))))))
+
+(deftest deductions-are-not-counted-twice-test
+  (let [uid    #uuid "eeeeeeee-7c7c-0000-0000-000000000001"
+        legacy #uuid "eeeeeeee-7c7c-0000-0000-0000000000aa"
+        save   (requiring-resolve 'com.greed.ui.app.salary/save)]
+    (with-open [node (test-xtdb-node [{:xt/id uid :user/email "twice@example.com" :user/password "x" :user/firstname "T"
+                                       :user/lastname "W" :user/age 30 :user/active true}
+                                      ;; before: the RA's yearly amount, as a monthly expense
+                                      {:xt/id legacy :budget-item/user-id uid :budget-item/title "Annual RA Contributions"
+                                       :budget-item/type :expenses :budget-item/amount 24000}])]
+      (let [ctx   #(assoc (fresh node) :session {:uid uid} :params %)
+            items #(into {} (map (juxt :budget-item/title identity))
+                         (data/get-budget-items (fresh node) uid))
+            form  {:salary "30000" :payday "25" :medical-monthly "2000" :medical-dependants "1"
+                   :medical-from-salary "on" :ra-annual "24000"}
+            go    #(do (save (ctx %)) (xt/sync node) (items))]
+        (testing "medical aid off the payslip is not an expense too; an RA paid personally is, a month"
+          (let [its (go form)]
+            (is (nil? (its "Medical Aid")))
+            (is (nil? (its "Annual RA Contributions")))
+            (is (= [legacy 2000] ((juxt :xt/id :budget-item/amount) (its "Retirement Annuity"))))))
+        (testing "medical aid paid personally is an expense, and the take-home pay goes up"
+          (let [before (:budget-item/amount ((items) "Salary"))
+                its    (go (dissoc form :medical-from-salary))]
+            (is (= 2000 (:budget-item/amount (its "Medical Aid"))))
+            (is (> (:budget-item/amount (its "Salary")) before))))
+        (testing "an RA moved onto the payslip stops being an expense"
+          (is (nil? ((go (assoc form :ra-from-salary "on")) "Retirement Annuity"))))))))
+
+(deftest payslip-is-remembered-test
+  (let [uid      #uuid "eeeeeeee-7d7d-0000-0000-000000000001"
+        save     (requiring-resolve 'com.greed.ui.app.salary/save)
+        form-get (requiring-resolve 'com.greed.ui.app.salary/form-get)
+        slip     {:slip-run "March - 2026" :slip-salary "42500" :slip-pension "3000" :slip-fringe "1400"
+                  :slip-medical "2400" :slip-ra-annual "0" :slip-take-home "28123" :slip-paye "7000.0" :slip-uif "177.12"
+                  :slip-other-name ["Staff Loan"] :slip-other-amount ["500"]}
+        form     (merge slip {:salary "45000" :payday "25" :pension-monthly "3000" :fringe-monthly "1400"
+                              :medical-monthly "2400" :medical-from-salary "on" :take-home "28123"
+                              :other-name ["Staff Loan" "Gym"] :other-amount ["500" "300"]})]
+    (with-open [node (test-xtdb-node [{:xt/id uid :user/email "keep@example.com" :user/password "x" :user/firstname "K"
+                                       :user/lastname "P" :user/age 30 :user/active true}])]
+      (let [ctx  #(assoc (fresh node) :session {:uid uid} :params %)
+            html #(rum/render-static-markup (form-get (ctx %)))]
+        (testing "saving keeps what the payslip said (not the file), apart from what was changed"
+          (save (ctx form))
+          (xt/sync node)
+          (let [f (data/get-finances (fresh node) uid)]
+            (is (= 45000 (:finances/salary f)))
+            (is (= {:run "March - 2026" :salary 42500 :pension 3000 :fringe 1400 :medical 2400 :ra-annual 0
+                    :others [{:name "Staff Loan" :amount 500}] :take-home 28123 :paye 7000.0 :uif 177.12}
+                   (:finances/payslip f)))))
+        (testing "reopened, the form shows the payslip, the change, and what was added"
+          (let [h (html {})]
+            (is (str/includes? h "From your March - 2026 payslip"))
+            (is (str/includes? h "Edited · payslip said R42,500"))
+            (is (str/includes? h "Added by you"))
+            (is (str/includes? h "Medical aid dependants"))))
+        (testing "filling it in by hand instead forgets the payslip"
+          (let [h (html {:mode "manual"})]
+            (is (str/includes? h "Start with your payslip"))
+            (is (not (str/includes? h "slip-salary"))))
+          (save (ctx (apply dissoc form (keys slip))))
+          (xt/sync node)
+          (is (nil? (:finances/payslip (data/get-finances (fresh node) uid)))))))))
+
+(deftest statements-replace-spending-and-banking-test
+  (let [to (requiring-resolve 'com.greed.app/to-statements)]
+    (testing "the old addresses go to Statements, keeping the month or message"
+      (is (= "/app/statements?month=2026-10&bank=fnb"
+             (get-in (to {:query-string "month=2026-10&bank=fnb"}) [:headers "location"])))
+      (is (= "/app/statements" (get-in (to {}) [:headers "location"]))))))
+
+(deftest tax-page-test
+  (let [uid  #uuid "eeeeeeee-7e7e-0000-0000-000000000001"
+        page (requiring-resolve 'com.greed.ui.app.tools/page)]
+    (with-open [node (test-xtdb-node [{:xt/id uid :user/email "tax@example.com" :user/password "x" :user/firstname "T"
+                                       :user/lastname "X" :user/age 30 :user/active true}
+                                      {:xt/id (random-uuid) :finances/user-id uid :finances/salary 30000 :finances/payday 25}])]
+      (let [h (rum/render-static-markup (page (assoc (fresh node) :session {:uid uid} :uri "/app/tax")))
+            at #(or (str/index-of h %) -1)]
+        (testing "what SARS takes, then the inputs, the return, the workings, the calculators"
+          (is (< -1 (at "SARS takes") (at "Your tax inputs") (at "tax return (ITR12)")
+                 (at "How it&#x27;s worked out") (at "Try other numbers"))))
+        (testing "the payslip step is done (entered by hand), statements are not"
+          (is (str/includes? h "Entered by hand"))
+          (is (str/includes? h "Upload a statement")))
+        (testing "on Free, the return links to the plans"
+          (is (str/includes? h "/app/plan?alert=need-premium-returns")))))))
+
+(deftest home-leads-with-tax-test
+  (let [uid  #uuid "eeeeeeee-7f7f-0000-0000-000000000001"
+        page (requiring-resolve 'com.greed.ui.app.dashboard/page)]
+    (with-open [node (test-xtdb-node [{:xt/id uid :user/email "home@example.com" :user/password "x" :user/firstname "H"
+                                       :user/lastname "M" :user/age 30 :user/active true}])]
+      (let [html #(rum/render-static-markup (page (assoc (fresh node) :session % :uri "/app")))]
+        (testing "with nothing yet, Home starts with the payslip"
+          (is (str/includes? (html {:uid uid}) "Upload your payslip to see what SARS takes")))
+        (testing "with a salary, take-home and tax lead; the inputs checklist is on Tax only"
+          (mid/save-finances (assoc (fresh node) :session {:uid uid} :params {:salary "30000" :payday "25"}))
+          (xt/sync node)
+          (let [h (html {:uid uid})]
+            (is (str/includes? h "take-home a month"))
+            (is (str/includes? h "SARS takes"))
+            (is (not (str/includes? h "Your tax inputs")))
+            (is (not (str/includes? h "Quick actions")))))
+        (testing "a company's Home leads with its tax"
+          (let [{:keys [business-id]} (data/add-business! (fresh node) uid {:business-name "Co" :entity-type "pty-ltd"})]
+            (xt/sync node)
+            (is (str/includes? (html {:uid uid :business-id business-id}) "Company tax, year to"))))))))

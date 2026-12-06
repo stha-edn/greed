@@ -87,7 +87,7 @@
       :signup {:kind :success
                :title "Your account is ready"
                :message (str (if first-name (str "Welcome to greed, " first-name ". ") "Welcome to greed. ")
-                             "Add your salary on Budget, or upload a statement on Banking.")}
+                             "Upload your payslip to see what SARS takes, then a bank statement to see where the rest goes.")}
       nil)))
 
 (defn toasts

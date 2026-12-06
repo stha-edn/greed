@@ -50,29 +50,9 @@
       :verdict (cond
                  admin? nil
                  trial? {:text (str "Trial ends " (date (:subscription/trial-ends subscription))) :tone (if (<= days-left 3) :warn :neutral)}
-                 (= :attention status) {:text "Payment failed" :tone :bad}
+                 (= :attention status) {:text "Payment failed: update your card" :tone :bad}
                  (= :non-renewing status) {:text "Cancelled, won't renew" :tone :warn}
                  paid? {:text "Active" :tone :good})
-      :reading (cond
-                 admin? "Admins have every feature, without a plan."
-                 trial? "Everything is unlocked, with no card on file. When the trial ends you move to Free unless you subscribe."
-                 (= :free tier) "Budget, goals, calendar, insights and the income tax and bonus calculators are free. More statement months and the ITR12 simulator need Premium; businesses need Business."
-                 (= :attention status) "Your last payment did not go through. Update your card with Manage billing to keep your plan."
-                 (= :non-renewing status) "You keep everything until the date above, then move to Free. Nothing you added is deleted."
-                 :else "Thank you for supporting greed. Your card is charged on the renewal date; cancel any time in Settings.")
-      :picture (cond
-                 trial? (hero/bars {:title "Your trial" :of total
-                                    :rows [{:label "Days used" :value (str (- total days-left) " of " total)
-                                            :amount (- total days-left) :cls "bg-zinc-400"}
-                                           {:label "Days left" :value (str days-left) :amount days-left :cls "bg-brand-600"}]})
-                 period (hero/bars {:title (if (= :non-renewing status) "Until your plan ends" "This billing period") :of period
-                                    :rows [{:label "Days used" :value (str used " of " period) :amount used :cls "bg-zinc-400"}
-                                           {:label (if (= :non-renewing status) "Days left" "Days to renewal")
-                                            :value (str left) :amount left :cls "bg-brand-600"}]})
-                 :else (hero/bars {:title "Statement months" :of (max 1 limit months)
-                                   :rows [{:label "Read" :value (str months) :amount months :cls "bg-brand-600"}
-                                          {:label "Free allowance" :value (str limit) :amount limit :cls "bg-zinc-400"}]
-                                   :note (str "Free reads " limit " month. Premium reads every month.")}))
       :stats (if paid?
                [["Price" (str (plan-cards/rands (plans/price tier interval)) (if (= :yearly interval) " a year" " a month"))]
                 [(if (= :non-renewing status) "Ends on" "Renews on") (or ends "–")]
@@ -163,4 +143,4 @@
   [{:keys [session] :as ctx}]
   (let [result (plans/start-trial! ctx (:uid session))]
     {:status 303
-     :headers {"location" (if (= :started result) "/app?alert=trial-started" "/app/plan?alert=trial-used")}}))
+     :headers {"location" (if (= :started result) "/app/tax?alert=trial-started" "/app/plan?alert=trial-used")}}))

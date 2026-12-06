@@ -87,14 +87,15 @@
    reading, bars and up to three stats. Used by every marketing page."
   [{:keys [label badge value unit reading bars stats tone] verdict-map :verdict}]
   [:div {:data-ui "" :class "rounded-lg bg-white p-5 text-left text-zinc-900 shadow-card-md ring-1 ring-zinc-200/70 sm:p-6"}
-   [:div {:class "flex items-center gap-2.5"}
-    [:p {:class "text-sm font-medium text-zinc-500"} label]
-    [:div {:class "flex-1"}]
-    (when badge (hero/badge badge :tone tone))]
+   [:div {:class "flex items-start justify-between gap-3"}
+    [:p {:class "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-medium text-zinc-500"}
+     [:span label]
+     (when badge (list [:span {:aria-hidden "true" :class "text-zinc-300"} "·"] (hero/badge badge :tone tone)))]
+    (when verdict-map [:div {:class "hidden flex-shrink-0 sm:block"} (hero/verdict verdict-map)])]
    [:p {:class "mt-3 flex flex-wrap items-baseline gap-x-2"}
     [:span {:class (str "text-3xl font-semibold tracking-[-0.03em] tabular-nums " (if (= :rose tone) "text-rose-700" "text-zinc-900"))} value]
     (when unit [:span {:class "text-sm font-medium text-zinc-500"} unit])]
-   (when verdict-map [:div {:class "mt-3"} (hero/verdict verdict-map)])
+   (when verdict-map [:div {:class "mt-3 sm:hidden"} (hero/verdict verdict-map)])
    (when reading [:p {:class "mt-1.5 text-sm text-zinc-500"} reading])
    (when bars [:div {:class "mt-5"} (hero/bars bars)])
    (when (seq stats)

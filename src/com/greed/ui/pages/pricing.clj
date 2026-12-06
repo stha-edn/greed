@@ -18,7 +18,7 @@
   [["How does the free trial work?"
     (str "Every new account gets " (plans/trial-days) " days of Business, with everything unlocked. No card is needed. When it ends you are on Free, and nothing you added is deleted.")]
    ["What happens to my statements on Free?"
-    "Months you have already read stay in Spending and Banking. Free reads one statement month; to add more, choose Premium."]
+    "Months you have already read stay in Statements. Free reads one statement month; to add more, choose Premium."]
    ["Do the people I invite to my business pay?"
     "No. A partner or bookkeeper you invite works in your business under your Business plan."]
    ["How do I pay, and can I cancel?"
@@ -34,7 +34,7 @@
      (m/page-hero
       {:kicker "Pricing"
        :title "Start free. Pay when it earns its place."
-       :line (str "Budget, goals, the calendar, insights and the income tax and bonus calculators are free. Premium reads all your statements and simulates your ITR12 return; Business adds your businesses. Try everything free for " (plans/trial-days) " days, no card needed.")})
+       :line (str "Your tax from your payslip is free, with a statement month, the budget and the calculators. Premium simulates your ITR12 return and reads all your statements; Business adds your businesses' company tax and VAT. Try everything free for " (plans/trial-days) " days, no card needed.")})
      [:section {:class "container mx-auto px-6 py-16 lg:py-20" :aria-label "Plans"}
       [:div {:class "enter mb-8 flex flex-wrap items-center justify-between gap-4"}
        [:p {:class "text-sm text-zinc-500"} "Prices in rand. Paid by card through Paystack. Cancel any time."]

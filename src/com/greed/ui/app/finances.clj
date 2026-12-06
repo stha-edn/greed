@@ -3,7 +3,7 @@
             [com.greed.data.core :as data]
             [com.greed.ui.components.stats :as stats]
             [com.greed.ui.components.tables :as tables]
-            [com.greed.ui.components.forms :as forms]
+            [com.greed.ui.app.salary :as salary]
             [com.greed.ui.components.alerts :as alerts]
             [com.greed.ui.components.headers :as headers]
             [com.greed.utilities.core :as utilities]
@@ -18,7 +18,7 @@
    (tables/budget-table
     {:title "expenses"
      :items (filterv #(= (:budget-item/type %) :expenses) budget-items)
-     :protected-titles #{"Medical Aid" "Annual RA Contributions"}})
+     :protected-titles #{"Medical Aid" "Retirement Annuity" "Annual RA Contributions"}})
    (tables/budget-table
     {:title "savings"
      :items (filterv #(= (:budget-item/type %) :savings) budget-items)})])
@@ -31,12 +31,12 @@
      (tables/budget-table {:title "savings" :label "Set aside" :items (of-type :savings) :business? true})]))
 
 (defn- business-hero
-  "A business's month at a glance, in the same header card as Personal's:
-   what is left after costs and set-aside, and where the income goes."
+  "A business's month at a glance, like Personal's: what is left after costs
+   and set-aside, and money in, out and set aside."
   [budget-items period]
   (let [{:keys [total-income total-expenses total-savings]} (data/get-budget-data budget-items)
         left (- total-income total-expenses total-savings)
-        r    utilities/amount->rands]
+        r    utilities/whole->rands]
     (hero/card
      {:label (if (neg? left) "Planned beyond its income" "Left over in the plan")
       :value (utilities/whole->rands (Math/abs (double left)))
@@ -46,18 +46,7 @@
                  (neg? left) {:text "Over its income" :tone :bad}
                  (< left (* 0.05 total-income)) {:text "Tight" :tone :warn}
                  :else {:text "Within its income" :tone :good})
-      :reading (cond
-                 (not (pos? total-income)) "Add the money the business expects to come in, then its costs and what it sets aside."
-                 (neg? left) (str "The plan spends and sets aside " (utilities/whole->rands (Math/abs (double left)))
-                                  " more than the " (utilities/whole->rands total-income) " coming in. Trim a cost or a set-aside item.")
-                 :else (str "Of the " (utilities/whole->rands total-income) " coming in, this is what is not yet spent or set aside."))
       :tone (when (neg? left) :rose)
-      :picture (hero/bars
-                {:title "Where the money goes"
-                 :of total-income
-                 :rows [{:label "Money out" :value (r total-expenses) :amount total-expenses :cls "bg-zinc-700"}
-                         {:label "Set aside" :value (r total-savings) :amount total-savings :cls "bg-zinc-400"}
-                         {:label "Left over" :value (r (max 0 left)) :amount (max 0 left) :cls "bg-brand-600"}]})
       :stats [["Money in" (r total-income) nil :money-in]
               ["Money out" (r total-expenses) nil :money-out]
               ["Set aside" (r total-savings) nil :set-aside]]})))
@@ -115,8 +104,8 @@
      ctx
      [:div {:class "space-y-7"}
       (headers/pages-heading ["Budget"] (str name "'s monthly plan. Set aside is money put away for SARS, VAT, reserves and equipment."))
-      (period-bar month all-items)
       (business-hero budget-items (when-not (= month (data/current-month)) (str "in " (month-label month "MMMM yyyy"))))
+      (period-bar month all-items)
       (business-lists budget-items (:business/vat-registered business)
                       ;; people an Owner's drawings item can be paid to
                       (for [{:keys [user] :business-member/keys [user-id]} (data/get-business-members ctx (:xt/id business))]
@@ -133,11 +122,11 @@
      ctx
      [:div {:class "space-y-7"}
       (headers/pages-heading ["Budget"] "Your monthly plan: what comes in, what goes out, and what you save.")
-      (period-bar month all-items)
       (stats/finance-hero budget-items payday
                           :period (when-not (= month (data/current-month)) (str "in " (month-label month "MMMM yyyy"))))
+      (period-bar month all-items)
       ;; the salary feeds the Income list, and payday sets the pay period
-      (forms/salary-strip ctx)
+      (salary/strip ctx "/app/finances/")
       (budget-lists :budget-items budget-items)])))
 
 (defn page

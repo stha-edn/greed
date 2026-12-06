@@ -1,8 +1,8 @@
 (ns com.greed.ui.app.business-home
-  "A business's home (/app while a business is chosen): this month at a
-   glance from its bank statements against its budget, the plan, what is
-   due to SARS next, money in and out over recent months, where the money
-   went, and quick actions."
+  "A business's home (/app while a business is chosen), tax first: its tax
+   for the year, the next SARS date, VAT and spending at a glance; then
+   what's coming up and the plan; then money in and out over recent months
+   and where it went."
   (:require [clojure.string :as str]
             [com.greed.ui :as ui]
             [com.greed.data.core :as data]
@@ -10,6 +10,8 @@
             [com.greed.ui.components.home :as home]
             [com.greed.ui.components.shared :as shared]
             [com.greed.ui.components.stats :as stats]
+            [com.greed.ui.components.hero :as hero]
+            [com.greed.ui.app.company-tax :as company-tax]
             [com.greed.utilities.company-tax :as ct]
             [com.greed.utilities.core :as utilities]
             [com.greed.utilities.vat :as vat])
@@ -63,18 +65,50 @@
         :when (not (.isBefore d today))]
     {:what title :due d :note (case type :bill "Bill" :income "Payment in" :todo "To do" "Event")}))
 
-(defn- tax-card
-  "The business's tax at a glance, in the same card as Personal's Tax."
-  [{:business/keys [entity-type vat-registered year-end-month sbc]} items]
-  (if (= :pty-ltd entity-type)
-    (let [fy  (ct/financial-year (or year-end-month 2) (LocalDate/now))
-          tax (ct/tax (/ (ct/budget-taxable items vat-registered) 100.0) sbc (:end fy))]
-      (stats/summary-card :label "Tax" :href "/app/tax" :value (rands tax)
-                          :reading (str "Company tax expected for the year to "
-                                        (.format ^LocalDate (:end fy) (DateTimeFormatter/ofPattern "MMMM yyyy"))
-                                        ", from the budget.")))
-    (stats/summary-card :label "Tax" :href "/app/tax" :value "On your own return"
-                        :reading "This business's profit is taxed as the owners' own income, so it shows on each owner's personal Tax page.")))
+(defn- tax-hero
+  "A business's Home hero, led by tax: a company's tax for the year and
+   whether enough is put away, or for a sole proprietor or partnership the
+   profit its owners are taxed on. Then the next SARS date, VAT this period,
+   and money out on the latest statement."
+  [{:business/keys [entity-type vat-registered vat-category year-end-month sbc] :as business} items rows month]
+  (let [today    (LocalDate/now)
+        pty?     (= :pty-ltd entity-type)
+        fy       (ct/financial-year (or year-end-month 2) today)
+        taxable  (/ (ct/budget-taxable items vat-registered) 100.0)
+        tax      (when pty? (ct/tax taxable sbc (:end fy)))
+        put-away (when pty? (* 12 (/ (company-tax/tax-set-aside items) 100.0)))
+        sars     (first (filter #(or (str/includes? (:what %) "VAT201") (str/includes? (:what %) "provisional")) rows))
+        days     (when sars (.between ChronoUnit/DAYS today (:due sars)))
+        vat-net  (when (and vat-registered vat-category)
+                   (:net (vat/budget-estimate items (:months (vat/period vat-category today)))))
+        spent    (when month (reduce + 0 (map #(or (:statement-summary/money-out-cents %) 0) (:summaries month))))]
+    (hero/card
+     {:label (if pty?
+               (str "Company tax, year to " (.format ^LocalDate (:end fy) (DateTimeFormatter/ofPattern "MMM yyyy")))
+               "Profit this year")
+      :value (rands (if pty? tax taxable))
+      :unit (if pty? "from the budget" "taxed on the owners' own returns")
+      :verdict (cond
+                 (and pty? (pos? tax) (not (pos? put-away))) {:text "Nothing put away for it yet" :tone :warn}
+                 (and pty? (pos? tax) (< put-away tax)) {:text (str (rands (- tax put-away)) " short") :tone :warn}
+                 (and pty? (pos? tax)) {:text "Enough put away" :tone :good}
+                 pty? {:text "No tax expected" :tone :good}
+                 :else nil)
+      :stats [["Next SARS date"
+               (if sars (str (:what sars) " · " (.format ^LocalDate (:due sars) (DateTimeFormatter/ofPattern "d MMM"))) "None coming")
+               (when (and days (<= days 7)) "text-rose-600")]
+              (if vat-net
+                ["VAT this period" (if (neg? vat-net) (str (whole (- vat-net)) " back") (whole vat-net)) nil :vat-to-pay]
+                ["VAT" "Not registered" "text-zinc-400"])
+              (if month
+                [(str "Spent in " (home/month-name (:month month) "MMMM")) (whole spent) nil :money-out]
+                ["Spent" "Upload a statement" "text-zinc-400"])]
+      :footer [:div {:class "mt-5 flex flex-wrap justify-end gap-x-5 gap-y-2"}
+               (for [[href label] (cond-> [["/app/tax" "See its tax"]]
+                                    vat-registered (conj ["/app/vat" "VAT"])
+                                    true (conj ["/app/statements" "Its statements"]))]
+                 [:a {:href href :class "inline-flex items-center gap-1 text-sm font-medium text-zinc-900 underline-offset-4 hover:underline"}
+                  label [:span {:aria-hidden "true"} "→"]])]})))
 
 (defn page
   "GET /app while a business is chosen: the same Home as Personal, with
@@ -96,35 +130,22 @@
      ctx
      [:div {:class "space-y-7"}
       (home/heading user (str (:business/name business) " · " (data/entity-types (:business/entity-type business))))
-      (if month
-        (home/month-hero month items-by-id (:total-expenses (data/get-budget-data month-items)) home/business)
-        (home/empty-hero plan home/business))
+      ;; tax first: what greed is about
+      (tax-hero business items rows month)
       [:div
-       (stats/section-header "The plan and what's next" :href "/app/finances/" :link-label "Open Budget")
+       (stats/section-header "What's next" :href "/app/finances/" :link-label "Open Budget")
        [:div {:class "grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2"}
-        (home/plan-card plan home/business)
         (home/due-card rows {:sub "SARS dates estimated from the budget, and the business's own dates."
                              :empty (if (= :pty-ltd (:business/entity-type business))
                                       "Set the financial year in Settings to see provisional tax dates."
                                       "Nothing coming up. Add dates on the Calendar.")
-                             :links (cond-> [["/app/calendar" "Calendar"]]
+                             :links (cond-> [["/app/tax" "Tax"]]
                                       (:business/vat-registered business) (conj ["/app/vat" "VAT"])
-                                      true (conj ["/app/tax" "Tax"]))})]]
+                                      true (conj ["/app/calendar" "Calendar"]))})
+        (home/plan-card plan home/business)]]
       (when month
         [:div
-         (stats/section-header "From the bank statements" :href "/app/spending" :link-label "Open Spending")
+         (stats/section-header "From the bank statements" :href "/app/statements" :link-label "Open Statements")
          [:div {:class "grid grid-cols-1 items-stretch gap-4 lg:grid-cols-5"}
           [:div {:class "lg:col-span-3"} (home/flow-card (home/monthly-flow summaries 6))]
-          [:div {:class "lg:col-span-2"} (home/costs-card (:summaries month))]]])
-      [:div
-       (stats/section-header "Progress")
-       [:div {:class "grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-stretch"}
-        (tax-card business items)
-        (stats/goals-summary goals)]]
-      [:div
-       (stats/section-header "Quick actions")
-       (home/actions [["/app/banking" "Upload a statement" "Read a bank statement PDF"]
-                      ["/app/finances/" "Update the budget" "Income, costs and set-aside"]
-                      (if owner?
-                        ["/app/settings" "Invite someone" "A co-founder or bookkeeper"]
-                        ["/app/goals" "Add a goal" "A tax reserve or an equipment fund"])])]])))
+          [:div {:class "lg:col-span-2"} (home/costs-card (:summaries month))]]])])))

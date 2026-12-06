@@ -249,6 +249,48 @@
                                   :hint "The type of account you hold at this bank"
                                   :options (account-type-options (some-> (:bank params) keyword))))
 
+(def ^:private bank-names
+  {:absa "Absa" :capitec "Capitec" :discovery-bank "Discovery Bank" :fnb "FNB"
+   :nedbank "Nedbank" :standard-bank "Standard Bank"})
+
+(declare bank-details)
+
+(defn bank-strip
+  "Banking: the bank and account type now, in a panel as tall as the bank
+   card beside it, with a button that opens the form in a modal (like Salary
+   and deductions on Budget). Opening the page at #bank opens it too."
+  [{:keys [session] :as ctx}]
+  (let [f    (data/get-finances ctx (:uid session))
+        bank (:finances/bank f)
+        id   "bank-modal"]
+    [:div {:id "bank" :class "h-full"}
+     [:section {:class "flex h-full flex-col justify-between gap-4 rounded-lg bg-white p-6 ring-1 ring-zinc-200/70"
+                :aria-labelledby "bank-h"}
+      [:div {:class "flex items-start justify-between gap-4"}
+       [:div {:class "min-w-0"}
+        [:h2 {:id "bank-h" :class "text-sm font-semibold tracking-tight text-zinc-900"} "Your bank"]
+        [:p {:class "mt-0.5 text-xs text-zinc-500"} "Shown on your bank card."]]
+       (shared/btn :variant (if bank :outline :dark) :size :sm :class "flex-shrink-0"
+                   :attrs {:_ (shared/open-actions id)}
+                   (if bank "Change bank" "Add your bank"))]
+      (if bank
+        [:dl {:class "divide-y divide-zinc-100 border-t border-zinc-100"}
+         (for [[label value] [["Bank" (get bank-names bank (tools/->string bank))]
+                              ["Account type" (or (:finances/account-type f) "Not set")]]]
+           [:div {:class "flex items-baseline justify-between gap-4 py-2.5 last:pb-0"}
+            [:dt {:class "text-sm text-zinc-500"} label]
+            [:dd {:class "min-w-0 truncate text-sm font-semibold text-zinc-900"} value]])]
+        [:p {:class "text-sm text-zinc-600"}
+         "Add your bank and account type to see them on your card."])]
+     (shared/modal id
+                   [:div {:class "relative max-h-[90vh] w-[min(92vw,36rem)] overflow-y-auto rounded-lg"}
+                    [:button {:type "button" :title "Close" :aria-label "Close"
+                              :class "absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                              :_ (shared/close-actions id)}
+                     (svgs/close {:class "h-4 w-4"})]
+                    (bank-details ctx)])
+     [:script (biff/unsafe (str "if(location.hash==='#bank'){var m=document.getElementById('" id "');if(m){m.setAttribute('open','true');}}"))]]))
+
 (defn bank-details
   "Banking: the person's bank and account type, for the bank card."
   [ctx]
@@ -278,116 +320,6 @@ on htmx:afterRequest remove .opacity-50 from #account-type-field"})
                                                    :selected current-account-type)]
                   [:div {:class "flex justify-end pt-5 mt-5 border-t border-zinc-100"}
                    (shared/btn :variant :dark :type "submit" "Save bank")]))))
-
-(defn finances
-  "Budget: salary and payday. The bank is on Banking."
-  [ctx]
-  (shared/card {:class "p-6"}
-               [:div {:class "mb-6"}
-                [:h2 {:class "text-sm font-semibold tracking-tight text-zinc-900"} "Salary and payday"]
-                [:p {:class "mt-0.5 text-xs text-zinc-500"}
-                 "For your take-home pay, tax estimates and payday. Your bank is set on "
-                 [:a {:href "/app/banking" :class "font-medium text-zinc-900 underline underline-offset-2"} "Banking"] "."]]
-               (biff/form
-                {:action "/app/save-finances"}
-                [:div {:class "grid grid-cols-1 gap-4 sm:grid-cols-2"}
-                 (shared/app-input ctx :id "salary" :type "number" :label "Monthly Gross Salary" :required? true
-                                   :prefix "R" :hint "Your salary before any deductions")
-                 (shared/app-input ctx :id "payday" :type "number" :label "Pay Day" :required? true
-                                   :hint "Day of the month you receive your salary (1-31)")]
-                [:div {:class "flex justify-end pt-5 mt-5 border-t border-zinc-100"}
-                 (shared/btn :variant :dark :type "submit" "Save changes")])))
-
-(defn tax-profile [{:keys [session] :as ctx}]
-  (let [user-id (:uid session)
-        tp      (data/get-tax-profile ctx user-id)
-        val     (fn [k] (str (or (k tp) 0)))]
-    (shared/card {:class "p-6"}
-                 [:div {:class "mb-6"}
-                  [:h2 {:class "text-sm font-semibold tracking-tight text-zinc-900"} "Tax assessment profile"]
-                  [:p {:class "mt-0.5 text-xs text-zinc-500"}
-                   "Used in your annual tax estimate and in the ITR12 simulator. Saving it also adds these to your budget."]]
-                 (biff/form
-                  {:action "/app/save-tax-profile"}
-
-      ;; Medical Aid
-                  [:div
-                   [:p {:class "text-xs font-medium text-zinc-500 mb-3"} "Medical Aid"]
-                   [:p {:class "text-xs text-zinc-500 mb-4 leading-relaxed"}
-                    "Leave these at 0 if you are not on medical aid. Credits are applied automatically (R364/month for you + first dependant, R246/month for each additional)."]
-                   [:div {:class "grid grid-cols-1 gap-4 sm:grid-cols-2"}
-                    (shared/labeled-input :id "medical-monthly" :type "number" :label "Monthly Contributions"
-                                          :prefix "R" :min "0" :value (val :tax-profile/medical-monthly)
-                                          :hint "Your share of the monthly medical aid premium")
-                    (shared/labeled-input :id "medical-dependants" :type "number" :label "Dependants"
-                                          :min "0" :value (val :tax-profile/medical-dependants)
-                                          :hint "Number of registered dependants, excluding yourself")]]
-
-      ;; Retirement
-                  [:div {:class "border-t border-zinc-100 pt-5 mt-5"}
-                   [:p {:class "text-xs font-medium text-zinc-500 mb-3"} "Retirement Annuity"]
-                   [:p {:class "text-xs text-zinc-500 mb-4 leading-relaxed"}
-                    "RA contributions reduce your taxable income. The deduction is capped at 27.5% of your income or R350,000, whichever is lower."]
-                   [:div {:class "grid grid-cols-1 gap-4 sm:grid-cols-2"}
-                    (shared/labeled-input :id "ra-annual" :type "number" :label "Annual RA Contributions"
-                                          :prefix "R" :min "0" :value (val :tax-profile/ra-annual)
-                                          :hint "Total personal RA contributions for the year")]]
-
-                  [:div {:class "flex justify-end pt-5 mt-5 border-t border-zinc-100"}
-                   (shared/btn :variant :dark :type "submit"
-                               "Save changes")]))))
-
-(defn edit-modal
-  "One of the forms above (finances, tax-profile) in a modal, opened by a
-   button with (shared/open-actions id). Opening the page at #`hash` opens
-   it too, so links from other pages land on the form."
-  [id hash form]
-  [:<>
-   (shared/modal id
-                 [:div {:class "relative w-[min(92vw,36rem)] max-h-[90vh] overflow-y-auto rounded-lg"}
-                  [:button {:type "button" :title "Close" :aria-label "Close"
-                            :class "absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
-                            :_ (shared/close-actions id)}
-                   (svgs/close {:class "h-4 w-4"})]
-                  form])
-   [:script (biff/unsafe (str "if(location.hash==='#" hash "'){var m=document.getElementById('" id "');if(m){m.setAttribute('open','true');}}"))]])
-
-(defn- edit-strip
-  "A slim card: what is set now, and the button that opens its modal."
-  [title items modal-id label]
-  [:div {:class "flex flex-col gap-3 rounded-lg bg-white px-5 py-4 ring-1 ring-zinc-200/70 sm:flex-row sm:items-center sm:justify-between"}
-   [:div {:class "min-w-0"}
-    [:p {:class "text-sm font-semibold tracking-tight text-zinc-900"} title]
-    [:p {:class "mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-500"}
-     (for [[k v] items] [:span k ": " [:span {:class "font-semibold tabular-nums text-zinc-900"} v]])]]
-   (shared/btn :variant :outline :size :md :class "flex-shrink-0" :attrs {:_ (shared/open-actions modal-id)} label)])
-
-(defn salary-strip
-  "Budget: the salary and payday now, with an Edit button and its modal."
-  [{:keys [session] :as ctx}]
-  (let [f (data/get-finances ctx (:uid session))
-        salary (:finances/salary f)
-        payday (:finances/payday f)]
-    [:div {:id "salary"}
-     (edit-strip "Salary and payday"
-                 [["Monthly salary" (if salary (tools/whole->rands salary) "not set")]
-                  ["Payday" (if payday (str "the " payday (case (mod payday 10) 1 (if (= 11 payday) "th" "st") 2 (if (= 12 payday) "th" "nd") 3 (if (= 13 payday) "th" "rd") "th")) "not set")]]
-                 "salary-modal" (if salary "Edit salary and payday" "Add salary and payday"))
-     (edit-modal "salary-modal" "salary" (finances ctx))]))
-
-(defn tax-profile-strip
-  "Tax: medical aid and retirement annuity now, with an Edit button and its modal."
-  [{:keys [session] :as ctx}]
-  (let [tp  (data/get-tax-profile ctx (:uid session))
-        med (or (:tax-profile/medical-monthly tp) 0)
-        ra  (or (:tax-profile/ra-annual tp) 0)]
-    [:div {:id "deductions"}
-     (edit-strip "Medical aid and retirement annuity"
-                 [["Medical aid" (if (pos? med) (str (tools/whole->rands med) " a month") "none")]
-                  ["Dependants" (str (or (:tax-profile/medical-dependants tp) 0))]
-                  ["Retirement annuity" (if (pos? ra) (str (tools/whole->rands ra) " a year") "none")]]
-                 "tax-profile-modal" "Edit tax details")
-     (edit-modal "tax-profile-modal" "deductions" (tax-profile ctx))]))
 
 (def ^:private budget-item-form-copy
   "Modal heading + blurb per category, so the Add dialog says exactly what it

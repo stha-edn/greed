@@ -67,7 +67,7 @@
   (fn [{:keys [session] :as ctx}]
     (if (some? (:uid session))
       {:status 303
-       :headers {"location" "/app"}}
+       :headers {"location" "/app/tax"}}
       (handler ctx))))
 
 (defn wrap-signed-in [handler]
@@ -170,18 +170,6 @@
       (data/upsert-finances ctx)))
   {:status 303
    :headers {"location" "/app/finances/?alert=finances-saved"}})
-
-(defn save-tax-profile [ctx]
-  (let [user-id (data/get-user-id-from-session ctx)
-        tp      (data/get-tax-profile ctx user-id)]
-    (if tp
-      (data/update-tax-profile ctx)
-      (data/upsert-tax-profile ctx))
-    ;; Reflect the medical aid contribution as a budget expense, like Salary -> income.
-    (data/sync-medical-budget-item ctx)
-    (data/sync-retirment-budget-item ctx))
-  {:status 303
-   :headers {"location" "/app/tax?alert=tax-profile-saved"}})
 
 (defn- sync-spending!
   "Keeps the Spending tab's budget matches in step after a budget change,

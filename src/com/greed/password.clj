@@ -102,7 +102,7 @@
       (let [user (:user result)]
         (data/reset-password ctx (:xt/id user) new-password)
         {:status 303
-         :headers {"location" "/app?success=signin"}
+         :headers {"location" "/app/tax?success=signin"}
          :session (assoc session :uid (:xt/id user))}))))
 
 (def module

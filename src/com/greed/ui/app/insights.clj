@@ -146,7 +146,20 @@
         expense-items (filterv #(= (:budget-item/type %) :expenses) budget-items)
         leftover      (- total-income total-expenses total-savings)
         overspend?    (neg? leftover)
-        savings-rate  (or (utilities/pct-share total-savings total-income) 0)]
+        savings-rate  (or (utilities/pct-share total-savings total-income) 0)
+        ;; from the bank statements: this month against the one before, and
+        ;; where most of it went (else the biggest planned expense)
+        in-month      (fn [m] (filter #(= m (spending/month-of %)) summaries))
+        out-cents     (fn [ss] (reduce + 0 (map #(or (:statement-summary/money-out-cents %) 0) ss)))
+        prev-month    (str (.minusMonths (java.time.YearMonth/parse month) 1))
+        now-ss        (in-month month)
+        prev-ss       (in-month prev-month)
+        spent-change  (when (and (seq now-ss) (seq prev-ss))
+                        (/ (- (out-cents now-ss) (out-cents prev-ss)) 100.0))
+        biggest       (if-let [[cat cents] (spending/biggest-spend now-ss)]
+                        [cat (spending/whole cents)]
+                        (when-let [i (last (sort-by :budget-item/amount expense-items))]
+                          [(:budget-item/title i) (utilities/whole->rands (:budget-item/amount i))]))]
     (ui/app
      ctx
      [:div {:class "space-y-7"}
@@ -156,7 +169,8 @@
         (empty-state)
         [:<>
          (when-not business?
-           (stats/insights-hero total-income total-expenses leftover overspend? savings-rate))
+           (stats/insights-hero total-income leftover overspend? savings-rate
+                                :spent-change spent-change :biggest biggest))
          ;; the donut and savings ring that used to be on Home
          [:div
           (stats/section-header "At a glance")
@@ -170,5 +184,5 @@
            ;; payday pacing only means something for the month you are in
            (when (and (not business?) this-month?) (stats/savings-pace budget-items payday))]]
          [:div
-          (stats/section-header "From your bank statements" :href (str "/app/spending?month=" month) :link-label "View in Spending")
+          (stats/section-header "From your bank statements" :href (str "/app/statements?month=" month) :link-label "View in Statements")
           (spending/planned-vs-spent-card summaries all-items total-expenses :for-month month)]])])))

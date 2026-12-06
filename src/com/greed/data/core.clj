@@ -5,6 +5,7 @@
             [clojure.string :as str]
             [clojure.tools.logging :as logger]
             [com.greed.utilities.tax :as tax]
+            [com.greed.utilities.payslip :as payslip]
             [com.greed.utilities.core :as utilities]
             [com.greed.data.validation :as validation]
             [com.greed.statements.categorise :as categorise]
@@ -266,12 +267,34 @@
                             :user/password (hash-password (:user/password user))}])
           :hashed))))
 
+(declare get-tax-profile)
+
+(defn payslip-of
+  "The person's payslip inputs for com.greed.utilities.payslip/estimate,
+   from their finances, tax profile and age. `overrides` replaces any of
+   them (a form being saved, before it is stored)."
+  ([ctx user-id] (payslip-of ctx user-id {}))
+  ([ctx user-id overrides]
+   (let [f  (get-finances ctx user-id)
+         tp (get-tax-profile ctx user-id)]
+     (merge {:gross                (or (:finances/salary f) 0)
+             :age                  (or (:user/age (get-user ctx user-id)) 21)
+             :pension              (or (:finances/pension-monthly f) 0)
+             :fringe               (or (:finances/fringe-monthly f) 0)
+             :others               (or (:finances/other-deductions f) [])
+             :medical              (or (:tax-profile/medical-monthly tp) 0)
+             :dependants           (or (:tax-profile/medical-dependants tp) 0)
+             :medical-from-salary? (boolean (:tax-profile/medical-from-salary? tp))
+             :ra-annual            (or (:tax-profile/ra-annual tp) 0)
+             :ra-from-salary?      (boolean (:tax-profile/ra-from-salary? tp))}
+            overrides))))
+
 (defn- salary-budget-amount
-  "The monthly take-home for the Salary budget item, from a gross monthly salary."
+  "The monthly take-home for the Salary budget item: the payslip amount the
+   person gave, or else the estimate after PAYE, UIF and their deductions."
   [ctx user-id salary]
-  (let [{:user/keys [age] :or {age 21}} (get-user ctx user-id)
-        {:keys [net-income]} (tax/calculate-income-tax (utilities/income->annual-income (or salary 0)) (or age 21))]
-    (-> net-income utilities/annual-income->monthly-income int)))
+  (payslip/take-home (:finances/take-home (get-finances ctx user-id))
+                     (payslip-of ctx user-id {:gross (or salary 0)})))
 
 (defn- sync-salary-item!
   "Keeps the Salary budget item in step with the salary set on Budget."
@@ -340,120 +363,192 @@
               :where [[tp :tax-profile/user-id user-id]]}
             user-id)))
 
-(defn upsert-tax-profile [{:keys [params] :as ctx}]
-  (let [user-id (get-user-id-from-session ctx)]
-    (logger/info "Creating tax profile...")
-    (biff/submit-tx ctx
-                    [{:db/doc-type :tax-profile
-                      :xt/id (java.util.UUID/randomUUID)
-                      :tax-profile/user-id user-id
-                      :tax-profile/medical-monthly    (or (utilities/->int (:medical-monthly params)) 0)
-                      :tax-profile/medical-dependants (or (utilities/->int (:medical-dependants params)) 0)
-                      :tax-profile/ra-annual          (or (utilities/->int (:ra-annual params)) 0)}])))
+(defn- ->rands
+  "Whole rands from a form value: \"2250.50\" -> 2251, blank or bad -> 0,
+   never negative. Spaces and commas (\"R 2,250\") are allowed."
+  [s]
+  (let [t (str/replace (str s) #"[\sR,]" "")]
+    (try (max 0 (int (Math/round (Double/parseDouble t))))
+         (catch Exception _ 0))))
 
-(defn update-tax-profile [{:keys [params] :as ctx}]
+(defn- many
+  "A form field sent once or several times, as a vector of strings."
+  [x]
+  (cond (nil? x) [] (sequential? x) (vec x) :else [x]))
+
+(defn- rows
+  "Name and amount rows from two repeated form fields: blank ones dropped,
+   at most 12."
+  [names amounts]
+  (->> (map vector (many names) (many amounts))
+       (keep (fn [[nm amt]]
+               (let [nm  (str/trim (str nm))
+                     amt (->rands amt)]
+                 (when (pos? amt)
+                   {:name (if (str/blank? nm) "Other" (subs nm 0 (min 60 (count nm))))
+                    :amount amt}))))
+       (take 12)
+       vec))
+
+(defn- ->decimal [s]
+  (try (Double/parseDouble (str/replace (str s) #"[\sR,]" "")) (catch Exception _ nil)))
+
+(defn- read-slip
+  "What was read from a payslip, sent back with the form as slip-* fields,
+   or nil when the form wasn't filled from one."
+  [params]
+  (when-not (str/blank? (str (:slip-salary params)))
+    (let [take-home (->rands (:slip-take-home params))
+          run       (str/trim (str (:slip-run params)))]
+      {:run       (when-not (str/blank? run) (subs run 0 (min 40 (count run))))
+       :salary    (->rands (:slip-salary params))
+       :pension   (->rands (:slip-pension params))
+       :fringe    (->rands (:slip-fringe params))
+       :medical   (->rands (:slip-medical params))
+       :ra-annual (->rands (:slip-ra-annual params))
+       :others    (rows (:slip-other-name params) (:slip-other-amount params))
+       :take-home (when (pos? take-home) take-home)
+       :paye      (->decimal (:slip-paye params))
+       :uif       (->decimal (:slip-uif params))})))
+
+(defn read-payslip-form
+  "The salary and deductions form's params, cleaned: whole rands, no
+   negatives, blank other-deduction rows dropped (at most 12). :payslip is
+   what was read from a payslip, when the form was filled from one."
+  [params]
+  (let [amount (fn [k] (->rands (get params k)))
+        on?    (fn [k] (contains? #{"on" "true" "yes"} (str (get params k))))
+        others (rows (:other-name params) (:other-amount params))
+        take-home (amount :take-home)]
+    {:salary               (amount :salary)
+     :payday               (let [d (utilities/->int (str/trim (str (:payday params))))]
+                             (if (and d (validation/valid-payday? d)) d 1))
+     :pension              (amount :pension-monthly)
+     :fringe               (amount :fringe-monthly)
+     :medical              (amount :medical-monthly)
+     :dependants           (min 20 (amount :medical-dependants))
+     :medical-from-salary? (on? :medical-from-salary)
+     :ra-annual            (amount :ra-annual)
+     :ra-from-salary?      (on? :ra-from-salary)
+     :others               others
+     :take-home            (when (pos? take-home) take-home)
+     :payslip              (read-slip params)}))
+
+(defn form->payslip
+  "The estimate's inputs from a read-payslip-form map and the person's age."
+  [form age]
+  (-> (select-keys form [:pension :fringe :medical :dependants :medical-from-salary?
+                         :ra-annual :ra-from-salary? :others])
+      (assoc :gross (:salary form) :age (or age 21))))
+
+(declare sync-deduction-item!)
+
+(defn save-payslip!
+  "Saves the salary and deductions form: salary, payday, pension, taxable
+   benefits, other deductions and the payslip take-home on finances; medical
+   aid and the RA on the tax profile. Then keeps the Salary item (the
+   take-home pay) and the Medical Aid and Retirement Annuity expenses (only
+   when paid personally) in step."
+  [{:keys [params] :as ctx}]
   (let [user-id (get-user-id-from-session ctx)
+        form    (read-payslip-form params)
+        f       (get-finances ctx user-id)
         tp      (get-tax-profile ctx user-id)
-        tp-id   (:xt/id tp)]
-    (if tp
-      (do (logger/info "Updating tax profile...")
-          (biff/submit-tx ctx
-                          [{:db/doc-type :tax-profile
-                            :xt/id tp-id
-                            :db/op :update
-                            :tax-profile/medical-monthly    (or (utilities/->int (:medical-monthly params)) 0)
-                            :tax-profile/medical-dependants (or (utilities/->int (:medical-dependants params)) 0)
-                            :tax-profile/ra-annual          (or (utilities/->int (:ra-annual params)) 0)}]))
-      (logger/info "Tax profile not found"))))
+        age     (:user/age (get-user ctx user-id))]
+    (logger/info "Saving salary and deductions...")
+    (biff/submit-tx ctx
+                    [(cond-> {:db/doc-type :finances
+                              :xt/id (or (:xt/id f) (java.util.UUID/randomUUID))
+                              :finances/user-id user-id
+                              :finances/salary (:salary form)
+                              :finances/payday (:payday form)
+                              :finances/pension-monthly (:pension form)
+                              :finances/fringe-monthly (:fringe form)
+                              :finances/other-deductions (:others form)}
+                       (:take-home form) (assoc :finances/take-home (:take-home form))
+                       (:payslip form) (assoc :finances/payslip (:payslip form))
+                       (and f (not (:payslip form))) (assoc :finances/payslip :db/dissoc)
+                       (and f (not (:take-home form))) (assoc :finances/take-home :db/dissoc)
+                       f (assoc :db/op :update
+                                :finances/card-type :db/dissoc
+                                :finances/title :db/dissoc
+                                :finances/type :db/dissoc
+                                :finances/amount :db/dissoc))
+                     (cond-> {:db/doc-type :tax-profile
+                              :xt/id (or (:xt/id tp) (java.util.UUID/randomUUID))
+                              :tax-profile/user-id user-id
+                              :tax-profile/medical-monthly (:medical form)
+                              :tax-profile/medical-dependants (:dependants form)
+                              :tax-profile/medical-from-salary? (:medical-from-salary? form)
+                              :tax-profile/ra-annual (:ra-annual form)
+                              :tax-profile/ra-from-salary? (:ra-from-salary? form)}
+                       tp (assoc :db/op :update))])
+    ;; the Salary item: the payslip amount, or the estimate
+    (let [item (get-salary-budget-item ctx user-id)]
+      (biff/submit-tx ctx
+                      [(cond-> {:db/doc-type :budget-item
+                                :xt/id (or (:xt/id item) (java.util.UUID/randomUUID))
+                                :budget-item/user-id user-id
+                                :budget-item/title "Salary"
+                                :budget-item/type :income
+                                :budget-item/amount (payslip/take-home (:take-home form) (form->payslip form age))}
+                         item (assoc :db/op :update))]))
+    ;; medical aid and the RA are expenses only when paid personally
+    (sync-deduction-item! ctx user-id :medical (:medical form) (:medical-from-salary? form))
+    (sync-deduction-item! ctx user-id :ra
+                          (int (Math/round (/ (:ra-annual form) 12.0)))
+                          (:ra-from-salary? form))
+    form))
 
-(defn get-medical-budget-item [{:keys [biff/db]} user-id]
-  (first (q db
-            '{:find (pull budget-item [*])
-              :in [user-id]
-              :where [[budget-item :budget-item/user-id user-id]
-                      [budget-item :budget-item/title "Medical Aid"]
-                      (not [budget-item :budget-item/business-id])]}
-            user-id)))
+(def deduction-items
+  "Budget expenses greed keeps for deductions paid personally (not on the
+   payslip): the title, and older titles it went by."
+  {:medical {:title "Medical Aid" :old #{}}
+   :ra      {:title "Retirement Annuity" :old #{"Annual RA Contributions"}}})
 
-(defn get-retirement-budget-item [{:keys [biff/db]} user-id]
-  (first (q db
-            '{:find (pull budget-item [*])
-              :in [user-id]
-              :where [[budget-item :budget-item/user-id user-id]
-                      [budget-item :budget-item/title "Annual RA Contributions"]
-                      (not [budget-item :budget-item/business-id])]}
-            user-id)))
+(defn get-deduction-item
+  "The person's expense item for a deduction (:medical or :ra), under its
+   title or an older one."
+  [{:keys [biff/db]} user-id kind]
+  (let [{:keys [title old]} (deduction-items kind)]
+    (first (q db
+              '{:find (pull budget-item [*])
+                :in [user-id [title ...]]
+                :where [[budget-item :budget-item/user-id user-id]
+                        [budget-item :budget-item/title title]
+                        (not [budget-item :budget-item/business-id])]}
+              user-id (vec (conj old title))))))
 
-(defn sync-medical-budget-item
-  "Keeps a 'Medical Aid' expense budget item in sync with the tax profile's
-   monthly medical contribution — mirroring how 'Salary' tracks income.
-   Creates it when a contribution is entered, updates it when it changes,
-   and removes it when set back to 0."
-  [{:keys [params] :as ctx}]
-  (let [user-id  (get-user-id-from-session ctx)
-        medical  (or (utilities/->int (:medical-monthly params)) 0)
-        existing (get-medical-budget-item ctx user-id)]
+(defn sync-deduction-item!
+  "Keeps the expense item for a deduction in step: there is one, of
+   `monthly` rands, only when there is an amount and it isn't deducted from
+   the salary (then it's already out of the take-home pay, and would be
+   counted twice). An item under an older title is renamed."
+  [ctx user-id kind monthly from-salary?]
+  (let [{:keys [title]} (deduction-items kind)
+        existing (get-deduction-item ctx user-id kind)
+        want?    (and (pos? monthly) (not from-salary?))]
     (cond
-      (and (pos? medical) existing)
-      (do (logger/info "Updating Medical Aid budget item...")
-          (biff/submit-tx ctx
-                          [{:db/doc-type :budget-item
+      (and want? existing)
+      (biff/submit-tx ctx [{:db/doc-type :budget-item
                             :xt/id (:xt/id existing)
                             :db/op :update
-                            :budget-item/title "Medical Aid"
+                            :budget-item/title title
                             :budget-item/type :expenses
-                            :budget-item/amount medical}]))
+                            :budget-item/amount monthly}])
 
-      (pos? medical)
-      (do (logger/info "Creating Medical Aid budget item...")
-          (biff/submit-tx ctx
-                          [{:db/doc-type :budget-item
+      want?
+      (biff/submit-tx ctx [{:db/doc-type :budget-item
                             :xt/id (java.util.UUID/randomUUID)
                             :budget-item/user-id user-id
-                            :budget-item/title "Medical Aid"
+                            :budget-item/title title
                             :budget-item/type :expenses
-                            :budget-item/amount medical}]))
+                            :budget-item/amount monthly}])
 
       existing
-      (do (logger/info "Removing Medical Aid budget item (contribution set to 0)...")
-          (biff/submit-tx ctx
-                          [{:db/doc-type :budget-item
+      (biff/submit-tx ctx [{:db/doc-type :budget-item
                             :xt/id (:xt/id existing)
-                            :db/op :delete}])))))
-
-(defn sync-retirment-budget-item
-  ""
-  [{:keys [params] :as ctx}]
-  (let [user-id (get-user-id-from-session ctx)
-        ra-annual (or (utilities/->int (:ra-annual params)) 0)
-        existing (get-retirement-budget-item ctx user-id)]
-    (cond
-      (and (pos? ra-annual) existing)
-      (do (logger/info "Updating Annual RA Contributions budget item...")
-          (biff/submit-tx ctx
-                          [{:db/doc-type :budget-item
-                            :xt/id (:xt/id existing)
-                            :db/op :update
-                            :budget-item/title "Annual RA Contributions"
-                            :budget-item/type :expenses
-                            :budget-item/amount ra-annual}]))
-
-      (pos? ra-annual)
-      (do (logger/info "Creating Annual RA Contributions budget item...")
-          (biff/submit-tx ctx
-                          [{:db/doc-type :budget-item
-                            :xt/id (java.util.UUID/randomUUID)
-                            :budget-item/user-id user-id
-                            :budget-item/title "Annual RA Contributions"
-                            :budget-item/type :expenses
-                            :budget-item/amount ra-annual}]))
-
-      existing
-      (do (logger/info "Removing Annual RA Contributions budget item (contribution set to 0)...")
-          (biff/submit-tx ctx
-                          [{:db/doc-type :budget-item
-                            :xt/id (:xt/id existing)
-                            :db/op :delete}])))))
+                            :db/op :delete}]))))
 
 (defn- can-change-owned?
   "A business's record can be changed by any member of the business; a
@@ -533,7 +628,7 @@
 (def auto-titles
   "Budget items greed keeps in step with Settings. Only their statement
    reference can be changed from Finances."
-  #{"Salary" "Medical Aid" "Annual RA Contributions"})
+  #{"Salary" "Medical Aid" "Retirement Annuity" "Annual RA Contributions"})
 
 (defn ->reference
   "A statement reference from a form: trimmed, at most 200 characters, nil

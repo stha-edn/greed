@@ -25,14 +25,12 @@
    three supporting figures."
   [& {:keys [eyebrow badge headline suffix status tone substats body]}]
   (let [tone (or tone "text-zinc-900")]
-    [:div {:class "relative overflow-hidden rounded-lg bg-white ring-1 ring-zinc-200/70"}
+    [:div {:class "relative overflow-hidden rounded-xl bg-gradient-to-br from-brand-50/70 via-white to-white ring-1 ring-zinc-200/70"}
      [:div {:class "relative px-6 py-6 sm:px-8 sm:py-7"}
-      [:div {:class "flex items-center gap-2.5"}
-       [:p {:class "text-sm font-medium text-zinc-500"} eyebrow]
-       [:div {:class "flex-1"}]
-       (when badge
-         [:span {:class "flex-shrink-0 rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-900 ring-1 ring-zinc-200"} badge])]
-      [:div {:class "mt-5 flex items-baseline gap-2.5 sm:mt-6"}
+      [:p {:class "flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-medium text-zinc-500"}
+       [:span eyebrow]
+       (when badge (list [:span {:aria-hidden "true" :class "text-zinc-300"} "·"] [:span {:class "text-zinc-700"} badge]))]
+      [:div {:class "mt-4 flex items-baseline gap-2.5"}
        [:p {:class (str "text-3xl sm:text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums " tone)}
         headline]
        [:span {:class "text-sm font-medium text-zinc-500"} suffix]]
@@ -140,27 +138,20 @@
     (svgs/->next {:class "size-3.5 -translate-x-0.5 transition-transform group-hover:translate-x-0"})]])
 
 (defn tools
-  "The personal tax tools. `premium?` false marks the ITR12 simulator,
-   which needs Premium, and sends its card to the plans."
-  [& {:keys [premium?] :or {premium? true}}]
+  "The tax calculators, for trying numbers other than your own. The ITR12
+   simulator has its own card higher up the Tax page (see the Tax page)."
+  [& _]
   [:div
-   (stats/section-header "Tax tools"
+   (stats/section-header "Try other numbers"
                          :href "https://www.sars.gov.za/tax-rates/income-tax/rates-of-tax-for-individuals/"
                          :link-label "SARS rates" :external? true)
-   [:div {:class "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"}
+   [:div {:class "grid grid-cols-1 gap-4 sm:grid-cols-2"}
     (tool-card
      :title "Income Tax Calculator"
-     :description "Quickly estimate your annual income tax, rebates, and take-home pay based on SARS 2026/27 brackets."
+     :description "Any salary, any age: the annual income tax, rebates and take-home pay on the SARS 2026/27 brackets."
      :link "/app/tax/income-tax-calculator"
      :badge "2026/27"
      :icon (svgs/percent-badge))
-    (tool-card
-     :title "Tax Returns (ITR12)"
-     :description "Simulate your SARS tax return including medical aid credits, RA deductions, and travel allowances."
-     :link "/app/tax/tax-returns"
-     :badge "2026 year"
-     :locked? (not premium?)
-     :icon (svgs/document-text))
     (tool-card
      :title "Bonus Tax Calculator"
      :description "See how much PAYE will be withheld from a bonus or 13th cheque, and what you'll actually take home."

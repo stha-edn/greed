@@ -24,7 +24,32 @@
               [:finances/bank        {:optional true} :keyword]
               [:finances/account-type {:optional true} [:maybe :string]]
               [:finances/salary      {:optional true} :int]
-              [:finances/payday      {:optional true} :int]]
+              [:finances/payday      {:optional true} :int]
+              ;; Payslip deductions (com.greed.utilities.payslip). Medical aid
+              ;; and the RA are on the tax profile.
+              [:finances/pension-monthly {:optional true} [:maybe :int]]
+              ;; taxable benefits (fringe benefits): taxed, not paid out
+              [:finances/fringe-monthly {:optional true} [:maybe :int]]
+              [:finances/other-deductions {:optional true}
+               [:maybe [:vector [:map {:closed true} [:name :string] [:amount :int]]]]]
+              ;; The take-home pay on the person's payslip, when they give
+              ;; it: used instead of the estimate.
+              [:finances/take-home   {:optional true} [:maybe :int]]
+              ;; What was read from the person's last payslip (never the
+              ;; file): so the form can show which figures came from it and
+              ;; which they changed.
+              [:finances/payslip {:optional true}
+               [:maybe [:map {:closed true}
+                        [:run {:optional true} [:maybe :string]]
+                        [:salary :int]
+                        [:pension :int]
+                        [:fringe :int]
+                        [:medical :int]
+                        [:ra-annual :int]
+                        [:others [:vector [:map {:closed true} [:name :string] [:amount :int]]]]
+                        [:take-home {:optional true} [:maybe :int]]
+                        [:paye {:optional true} [:maybe number?]]
+                        [:uif {:optional true} [:maybe number?]]]]]]
 
    :tax-profile/id :uuid
    :tax-profile [:map {:closed true}
@@ -32,7 +57,11 @@
                  [:tax-profile/user-id                :user/id]
                  [:tax-profile/medical-monthly        {:optional true} [:maybe :int]]
                  [:tax-profile/medical-dependants     {:optional true} [:maybe :int]]
-                 [:tax-profile/ra-annual              {:optional true} [:maybe :int]]]
+                 [:tax-profile/ra-annual              {:optional true} [:maybe :int]]
+                 ;; Deducted on the payslip: then it lowers PAYE and the
+                 ;; take-home pay, and is not a separate budget expense.
+                 [:tax-profile/medical-from-salary?   {:optional true} [:maybe :boolean]]
+                 [:tax-profile/ra-from-salary?        {:optional true} [:maybe :boolean]]]
 
    :event/id :uuid
    :event [:map {:closed true}

@@ -3,6 +3,7 @@
             [com.greed.utilities.core :as utilities]
             [com.greed.utilities.time :as u.time]
             [com.greed.utilities.tax :as tax]
+            [com.greed.utilities.payslip :as payslip]
             [com.greed.ui.components.svgs :as svgs]
             [com.greed.ui.components.shared :as shared]
             [com.greed.ui.components.hero :as hero])
@@ -18,12 +19,9 @@
          ^:private legend-row)
 
 (defn finance-hero
-  "Finances-page hero: the month's plan read at a glance, in the same language
-   as the tax hero. One headline number — what's left to plan after expenses
-   and savings — with a stacked bar of where every rand of income goes. The pay
-   period anchors the pace below it: how far through the month we are, and what
-   that leaves to spend per day. Overspend flips the headline and its tone
-   instead of hiding the problem."
+  "Budget hero: the month's plan at a glance. What's left after expenses and
+   savings, what that is a day until payday, and money in, out and saved.
+   Overspend flips the headline and its tone instead of hiding the problem."
   [budget-items payday & {:keys [period]}]
   (let [{:keys [total-income total-expenses total-savings]} (c.data/get-budget-data budget-items)
         income     (or total-income 0)
@@ -33,17 +31,9 @@
         ;; payday and the pace only mean something for the current month
         payday     (when-not period payday)
         pd         (u.time/next-payday today payday)
-        prev-pd    (u.time/prev-payday today payday)
-        period-len (when (and pd prev-pd)
-                     (inc (long (.between ChronoUnit/DAYS prev-pd pd))))
-        elapsed    (when (and pd prev-pd)
-                     (inc (long (.between ChronoUnit/DAYS prev-pd today))))
         remaining  (when pd (long (.between ChronoUnit/DAYS today pd)))
         spend-per-day (when (and remaining (pos? remaining) (pos? income))
-                        (/ (double (Math/abs (double leftover))) remaining))
-        expenses-share (if (pos? income) (* 100.0 (/ (double (or total-expenses 0)) income)) 0.0)
-        savings-share  (if (pos? income) (* 100.0 (/ (double (or total-savings 0)) income)) 0.0)
-        leftover-share (- 100.0 expenses-share savings-share)]
+                        (/ (double (Math/abs (double leftover))) remaining))]
     (if (zero? income)
       ;; Nothing to plan yet — keep the surface, explain, and point at the one
       ;; way in (the income list's Add item). Same pattern as the dashboard's
@@ -60,32 +50,21 @@
                     "Add your first item")]]
       (hero/card
        {:label (if overspend? "Planned beyond your income" "Left over in your plan")
-        :badge (when pd (hero/badge (str "Payday · " (u.time/format-date pd))))
+        :badge (when pd (hero/badge (str "Payday " (u.time/format-date pd))))
         :value (utilities/whole->rands (Math/abs (double leftover)))
-        :unit (or period "this month")
+        :unit (if (and spend-per-day (not overspend?))
+                (str "about " (utilities/whole->rands (Math/round (double spend-per-day))) " a day until payday")
+                (or period "this month"))
         :verdict (cond
                    overspend? {:text "Over your income" :tone :bad}
                    (< leftover (* 0.05 income)) {:text "Tight" :tone :warn}
                    :else {:text "Within your income" :tone :good})
-        :reading (if overspend?
-                   (str "Your plan spends and saves " (utilities/whole->rands (Math/abs (double leftover)))
-                        " more than the " (utilities/whole->rands income) " coming in. Trim an expense or a saving.")
-                   (str "Of the " (utilities/whole->rands income) " coming in, this is what is not yet spent or saved."))
         :tone (when overspend? :rose)
-        :picture (hero/bars
-                  {:title "Where your money goes"
-                   :of income
-                   :rows [{:label "Money out" :value (utilities/amount->rands total-expenses) :amount total-expenses :cls "bg-zinc-700"}
-                           {:label "Saved" :value (utilities/amount->rands total-savings) :amount total-savings :cls "bg-zinc-400"}
-                           {:label "Left over" :value (utilities/amount->rands (max 0 leftover)) :amount (max 0 leftover) :cls "bg-brand-600"}]
-                   :note (when (and pd prev-pd)
-                           (str "Day " elapsed " of " period-len " until payday"
-                                (when (and spend-per-day (not overspend?))
-                                  (str " · about " (utilities/whole->rands (Math/round (double spend-per-day)))
-                                       " a day is free to spend"))))})
-        :stats [["Money in" (utilities/amount->rands income)]
-                ["Money out" (utilities/amount->rands total-expenses)]
-                ["Saved per R1" (str (Math/round (double (utilities/pct-share total-savings income))) "c") nil :saved]]}))))
+        :stats [["Money in" (utilities/whole->rands income)]
+                ["Money out" (utilities/whole->rands total-expenses)]
+                ["Saved" (str (utilities/whole->rands total-savings) " · "
+                              (utilities/pct-label (utilities/pct-share total-savings income)))
+                 nil :saved]]}))))
 
 (defn savings-pace
   "Insights pacing read: the month's savings rate against the 20% benchmark,
@@ -109,7 +88,7 @@
     [:div {:class "p-6 bg-white ring-1 ring-zinc-200/70 rounded-lg"}
      [:h3 {:class "text-sm font-semibold text-zinc-900 tracking-tight"} "Savings pace"]
      [:p {:class "mt-0.5 mb-5 text-xs text-zinc-500 leading-relaxed"}
-      "How much of every R1 you save, against the 20c goal, and where payday sits."]
+      "Your savings rate against the 20% goal, and where payday sits."]
      (cond
        (not (pos? income))
        [:p {:class "text-center py-6 text-sm text-zinc-500"}
@@ -119,7 +98,7 @@
        (nil? pd)
        [:div {:class "text-center py-6"}
         [:p {:class "text-sm text-zinc-500"} "Set your payday in Budget to anchor your pace."]
-        (shared/btn :variant :outline :size :md :class "mt-4" :href "/app/finances/#salary" "Set payday")]
+        (shared/btn :variant :outline :size :md :class "mt-4" :href "/app/payslip" "Set payday")]
        :else
        [:<>
         (when prev-pd
@@ -145,7 +124,7 @@
                    :style {:width (str (min 100.0 (double (* 100.0 (/ (max rate 0.0) 20.0)))) "%")}}]]
            [:p {:class "mt-1.5 text-xs text-zinc-500 leading-relaxed"}
             (if on-target?
-              "Past the 20c goal: your savings are growing well."
+              "Past the 20% goal: your savings are growing well."
               (str (Math/abs (- 20 rate-num)) "% from the 20% savings benchmark."))]]
           [:p {:class "mt-3 text-xs text-zinc-500 leading-relaxed"} "Nothing set aside yet this month."])
         [:p {:class "mt-3 text-xs text-zinc-500 leading-relaxed"}
@@ -271,8 +250,8 @@
        :label "Tax"
        :icon (svgs/percent-badge)
        :href "/app/tax"
-       :value (str (Math/round effective-rate) "c per R1")
-       :reading (str "You keep " (Math/round keep-share) "c of every R1. Your top rate is " (utilities/pct-label marginal-rate) ".")
+       :value (utilities/pct-label effective-rate)
+       :reading (str "You keep " (utilities/pct-label keep-share) " of what you earn. Your top rate is " (utilities/pct-label marginal-rate) ".")
        :reveal "reveal reveal-2"
        :children
        [:div
@@ -291,48 +270,37 @@
        :reading "Add your salary to see your tax breakdown and bracket."))))
 
 (defn tax-hero
-  "Tax-page hero: the annual picture at a glance. One headline number — what
-   you take home for the year — with the split of every rand as a stacked bar,
-   so what SARS keeps is impossible to miss."
-  [income-tax-data]
-  (let [annual-income  (or (:annual-income income-tax-data) 0)
-        net-tax        (or (:net-tax income-tax-data) 0)
-        net-income     (or (:net-income income-tax-data) 0)
-        effective-rate (double (or (:effective-rate income-tax-data) 0))
-        marginal-rate  (or (:marginal-rate income-tax-data) 0)
-        tax-share      (min 100.0 (max 0.0 effective-rate))
-        take-share     (max 0.0 (- 100.0 tax-share))
-        status         (if (pos? net-tax)
-                         (str "Of every R1 you earn, " (int (Math/round effective-rate)) "c goes to SARS.")
-                         "You're below the rebate threshold: no income tax this year.")]
-    (if (not (pos? annual-income))
-      (hero-panel
-       {:inner-class "flex flex-col items-center px-6 py-12 text-center"}
-       [:div {:class "mb-3 flex items-center justify-center w-12 h-12 rounded-full bg-zinc-100"}
-        [:span {:class "text-zinc-500"} (svgs/percent-badge)]]
-       [:p {:class "text-sm font-medium text-zinc-500"} "No salary yet"]
-       [:p {:class "mt-1 text-xs text-zinc-500"} "Add your salary in Budget to see your annual tax picture."]
-       (shared/btn :variant :dark :size :md :class "mt-5" :href "/app/finances/#salary" "Add your salary"))
+  "Tax hero: what SARS takes each month, worked out from the payslip (salary,
+   taxable benefits, pension, medical aid, RA), so it matches what's taken.
+   `p` is the person's payslip inputs (data/payslip-of) and `take-home` the
+   take-home pay greed uses. Then the take-home pay, what the deductions save,
+   and the year's tax."
+  [p take-home & {:keys [run]}]
+  (let [{:keys [gross fringe paye]} (payslip/estimate p)
+        ;; the same payslip with nothing deducted, to show what deductions save
+        without  (:paye (payslip/estimate (assoc p :pension 0 :ra-from-salary? false :medical-from-salary? false)))
+        saves    (max 0.0 (- without paye))
+        earned   (+ gross fringe)
+        rate     (if (pos? earned) (* 100.0 (/ paye earned)) 0.0)]
+    (if (not (pos? gross))
+      (hero/empty-card
+       {:label "Your tax"
+        :title "See what SARS takes, and what you keep."
+        :body "Add your salary in Budget, or upload your payslip, and your tax appears here."
+        :actions [["Upload your payslip" "/app/payslip"]]})
       (hero/card
-       {:label "Your tax year"
+       {:label (if run (str "From your " run " payslip") "From your salary")
         :badge (hero/badge "2026/27")
-        :value (utilities/whole->rands net-income)
-        :unit "take-home this year"
-        :verdict (if (pos? net-tax)
-                   {:text (str (int (Math/round effective-rate)) "c of every R1 to SARS") :tone :neutral}
+        :value (utilities/whole->rands paye)
+        :unit "to SARS a month"
+        :verdict (if (pos? paye)
+                   {:text (str (utilities/pct-label rate) " of your income") :tone :neutral}
                    {:text "No income tax" :tone :good})
-        :reading (if (pos? net-tax)
-                   (str "You earn " (utilities/whole->rands annual-income) " this year. SARS takes "
-                        (utilities/whole->rands net-tax) ", about " (utilities/whole->rands (/ net-tax 12)) " a month.")
-                   "You earn below the tax threshold, so no income tax is due this year.")
-        :picture (hero/bars
-                  {:title "Where your income goes"
-                   :of (+ take-share tax-share)
-                   :rows [{:label "You keep" :value (utilities/amount->rands net-income) :amount take-share :cls "bg-brand-600"}
-                           {:label "SARS" :value (utilities/amount->rands net-tax) :amount tax-share :cls "bg-zinc-400"}]})
-        :stats [["Earned this year" (utilities/amount->rands annual-income)]
-                ["Tax per R1" (str (int (Math/round effective-rate)) "c") nil :tax-per-rand]
-                ["Top rate" (utilities/pct-label marginal-rate) nil :top-rate]]}))))
+        :stats [["Take-home a month" (utilities/whole->rands take-home)]
+                (if (pos? (Math/round saves))
+                  ["Deductions save you" (str (utilities/whole->rands saves) " a month") nil :deductions]
+                  ["Deductions" "None added" "text-zinc-400" :deductions])
+                ["Tax this year" (utilities/whole->rands (* 12 paye))]]}))))
 
 (defn tax-readiness
   "Tax-page companion to the bracket breakdown: the deductions Greed applies
@@ -663,7 +631,7 @@
         shortfall  (* 0.01 (- 20.0 rate))]
     (chart-card
      "Savings rate"
-     :subtitle "Against the goal of 20c of every R1."
+     :subtitle "Against the goal of 20%."
      :reveal "reveal reveal-2"
      :children
      (if (zero? income)
@@ -694,11 +662,11 @@
           (cond
             on-target?
             [:p {:class "text-xs leading-relaxed text-zinc-900"}
-             "Past the 20c goal: your savings are growing well."]
+             "Past the 20% goal: your savings are growing well."]
             (pos? rate-num)
             [:p {:class "text-xs leading-relaxed text-zinc-500"}
              (str "Save " (utilities/whole->rands (Math/round (* shortfall income)))
-                  " more this month to reach 20c of every R1.")]
+                  " more this month to reach 20%.")]
             :else
             [:p {:class "text-xs leading-relaxed text-zinc-500"}
              "Nothing set aside yet. Every contribution compounds."])
@@ -823,148 +791,99 @@
                                      :else (str "in " pd-until "d"))))))))
 
 (defn goals-hero
-  "Goals feature card leading with how much of the overall goal total is funded."
+  "Goals hero: how much of all the goals is saved, then what matters next:
+   the nearest deadline still open, the goal closest to done, and what's
+   still to save."
   [goals]
   (let [saved-total  (reduce + (map #(or (:goal/saved %) 0) goals))
         target-total (reduce + (map #(or (:goal/target %) 0) goals))
         remaining    (max 0 (- target-total saved-total))
         p            (utilities/goal-pct saved-total target-total)
-        status       (cond
-                       (and (pos? target-total) (>= saved-total target-total))
-                       [:span {:class "text-zinc-900"} "Every goal fully funded. Nice work."]
-                       (>= p 50) "More than halfway to fully funding your goals."
-                       (pos? saved-total) "Keep going. Every contribution gets you closer."
-                       :else
-                       [:span "Nothing saved yet. "
-                        [:a {:href "/app/finances"
-                             :class "font-semibold text-zinc-900 underline underline-offset-2"}
-                         "Add savings"]
-                        " in Budget to start funding your goals."])]
+        today        (LocalDate/now)
+        open         (filter #(< (or (:goal/saved %) 0) (or (:goal/target %) 0)) goals)
+        dated        (keep #(when-let [d (:goal/target-date %)] (assoc % ::date (LocalDate/parse d))) open)
+        late         (count (filter #(.isBefore ^LocalDate (::date %) today) dated))
+        next-due     (first (sort-by ::date (remove #(.isBefore ^LocalDate (::date %) today) dated)))
+        closest      (last (sort-by #(utilities/goal-pct (or (:goal/saved %) 0) (or (:goal/target %) 0)) open))]
     (hero/card
      {:label "Your goals"
       :value (if (pos? target-total) (utilities/whole->rands saved-total) "-")
       :unit (if (pos? target-total) (str "saved of " (utilities/whole->rands target-total)) "no goals yet")
-      :verdict (let [late (count (filter #(and (:goal/target-date %)
-                                                (< (or (:goal/saved %) 0) (or (:goal/target %) 0))
-                                                (.isBefore (LocalDate/parse (:goal/target-date %)) (LocalDate/now)))
-                                          goals))]
-                 (cond
-                   (not (pos? target-total)) nil
-                   (pos? late) {:text (str late " goal" (when (not= 1 late) "s") " past " (if (= 1 late) "its" "their") " date") :tone :bad}
-                   (>= saved-total target-total) {:text "All funded" :tone :good}
-                   :else {:text (str p "% of the way") :tone :neutral}))
-      :reading status
-      :picture (hero/bars {:title "Saved against the targets"
-                           :of target-total
-                           :rows [{:label "Saved" :value (utilities/amount->rands saved-total) :amount saved-total :cls "bg-brand-600"}
-                                  {:label "Still to save" :value (utilities/amount->rands remaining) :amount remaining :cls "bg-zinc-400"}]})
-      :stats [["Goals" (str (count goals))]
-              ["Saved" (utilities/amount->rands saved-total)]
-              ["Still to save" (utilities/amount->rands remaining)]]})))
+      :verdict (cond
+                 (not (pos? target-total)) nil
+                 (pos? late) {:text (str late " goal" (when (not= 1 late) "s") " past " (if (= 1 late) "its" "their") " date") :tone :bad}
+                 (>= saved-total target-total) {:text "All funded" :tone :good}
+                 :else {:text (str p "% of the way") :tone :neutral})
+      :stats [["Next deadline"
+               (if next-due
+                 (str (:goal/title next-due) " · " (.format ^LocalDate (::date next-due) (java.time.format.DateTimeFormatter/ofPattern "MMM yyyy")))
+                 "None set")]
+              ["Closest to done"
+               (if closest
+                 (str (:goal/title closest) " · " (utilities/goal-pct (or (:goal/saved closest) 0) (or (:goal/target closest) 0)) "%")
+                 "–")]
+              ["Still to save" (utilities/whole->rands remaining)]]})))
 
 (defn insights-hero
-  "Insights feature card leading with the monthly savings rate."
-  [total-income total-expenses leftover overspend? savings-rate]
-  (let [rate-num (int (Math/round savings-rate))
-        status   (cond
-                   (not (pos? total-income))
-                   [:span "Add your "
-                    [:a {:href "/app/finances"
-                         :class "font-semibold text-zinc-900 underline underline-offset-2"}
-                     "income"]
-                    " in Budget to get a read on your savings."]
-                   overspend?
-                   [:span {:class "text-rose-600"} "You're spending more than you earn. Review your budget in Budget."]
-                   (>= rate-num 20) "You save at least 20c of every R1. Keep it up."
-                   (>= rate-num 10) "A healthy start. Aim for 20c of every R1."
-                   (pos? rate-num) "A start. Every rand you save adds up."
-                   :else
-                   [:span "Nothing set aside yet. "
-                    [:a {:href "/app/finances"
-                         :class "font-semibold text-zinc-900 underline underline-offset-2"}
-                     "Add savings"]
-                    " in Budget."])]
+  "Insights hero: the month's savings rate, and the month at a glance: how
+   spending moved against last month, where most of it went, and what's left.
+   `spent-change` is this month's money out minus last month's, in rands (nil
+   without both months' statements); `biggest` is [name amount-text] or nil."
+  [total-income leftover overspend? savings-rate & {:keys [spent-change biggest]}]
+  (let [rate-num (int (Math/round savings-rate))]
     (hero/card
      {:label "What you save"
-      :value (if (pos? total-income) (str (Math/round (double savings-rate)) "c") "-")
-      :unit "of every R1 coming in"
+      :value (if (pos? total-income) (utilities/pct-label savings-rate) "-")
+      :unit "of what comes in, saved"
       :verdict (cond
                  (not (pos? total-income)) nil
                  overspend? {:text "Spending more than you earn" :tone :bad}
                  (>= rate-num 20) {:text "Strong" :tone :good}
                  (>= rate-num 10) {:text "Healthy" :tone :good}
-                 (pos? rate-num) {:text "Below 20c goal" :tone :warn}
+                 (pos? rate-num) {:text "Below the 20% goal" :tone :warn}
                  :else {:text "Nothing saved yet" :tone :warn})
-      :reading status
       :tone (when overspend? :rose)
-      :picture (let [saved (* total-income (/ (max 0.0 savings-rate) 100.0))]
-                 (hero/bars {:title "Saved from income"
-                             :of total-income
-                             :rows [{:label "You save" :value (utilities/amount->rands saved) :amount saved :cls "bg-brand-600"}
-                                    {:label "Goal: 20c per R1" :value (utilities/amount->rands (* 0.2 total-income))
-                                     :amount (* 0.2 total-income) :cls "bg-zinc-400"}]}))
-      :stats [["Money in" (utilities/amount->rands total-income)]
-              ["Money out" (utilities/amount->rands total-expenses)]
+      :stats [["Spent vs last month"
+               (cond
+                 (nil? spent-change) "–"
+                 (zero? (Math/round (double spent-change))) "The same"
+                 :else (str (if (pos? spent-change) "+" "−") (utilities/whole->rands (Math/abs (double spent-change)))))
+               (when (and spent-change (pos? spent-change)) "text-amber-700")
+               :spent-vs-last]
+              ["Biggest spend" (if biggest (str (first biggest) " · " (second biggest)) "–")]
               [(if overspend? "Over budget" "Left over")
-               (utilities/amount->rands (Math/abs (long leftover)))
+               (utilities/whole->rands (Math/abs (long leftover)))
                (when overspend? "text-rose-600") :left-over]]})))
 
 (defn calendar-hero
-  "Calendar feature card leading with the next payday — the month's anchor —
-   and what's scheduled ahead of it."
+  "Calendar hero: days to payday, then what's coming: the next bill, how many
+   bills land before payday, and any overdue to-dos."
   [payday events]
-  (let [today         (LocalDate/now)
-        pd            (u.time/next-payday today payday)
-        pd-until      (when pd (u.time/days-until today pd))
-        upcoming      (->> events
-                           (filter (fn [{:event/keys [date]}]
-                                     (when date
-                                       (not (neg? (u.time/days-until today (LocalDate/parse date))))))))
-        upcoming-count (count upcoming)
-        bills         (count (filter #(= (or (:event/type %) :general) :bill) upcoming))
-        income        (count (filter #(= (or (:event/type %) :general) :income) upcoming))
-        overdue-todos (count (filter (fn [{:event/keys [date done] :as event}]
-                                       (and (= (or (:event/type event) :general) :todo)
-                                            (not done)
-                                            date
-                                            (neg? (u.time/days-until today (LocalDate/parse date)))))
-                                     events))
-        status        (cond
-                        (nil? pd)
-                        [:span "Add a "
-                         [:a {:href "/app/finances/#salary"
-                              :class "font-semibold text-zinc-900 underline underline-offset-2"}
-                          "payday"]
-                         " in Budget to anchor your month."]
-                        (zero? pd-until)
-                        "Salary lands today."
-                        :else
-                        (str "Salary lands " (u.time/format-date pd) ", "
-                             (if (zero? upcoming-count)
-                               "nothing else scheduled."
-                               (str upcoming-count
-                                    (if (= 1 upcoming-count) " thing" " things")
-                                    " scheduled ahead."))))]
-    (let [prev-pd    (u.time/prev-payday today payday)
-          period-len (when (and pd prev-pd) (inc (long (.between ChronoUnit/DAYS prev-pd pd))))
-          elapsed    (when (and pd prev-pd) (inc (long (.between ChronoUnit/DAYS prev-pd today))))]
-      (hero/card
-       {:label "Next payday"
-        :value (cond (nil? pd) "-" (zero? pd-until) "Today" :else (str pd-until))
-        :unit (cond (nil? pd) "payday not set"
-                    (zero? pd-until) "is payday"
-                    :else (str "day" (when (not= 1 pd-until) "s") " until payday"))
-        :verdict (cond
-                   (pos? overdue-todos) {:text (str overdue-todos " to-do" (when (not= 1 overdue-todos) "s") " overdue") :tone :bad}
-                   (pos? bills) {:text (str bills " bill" (when (not= 1 bills) "s") " before payday") :tone :neutral}
-                   pd {:text "Nothing overdue" :tone :good})
-        :reading status
-        :picture (hero/bars {:title (if period-len "This pay period" "Pay period")
-                             :of (or period-len 1)
-                             :rows [{:label "Days gone" :value (if period-len (str elapsed " of " period-len) "–")
-                                     :amount (or elapsed 0) :cls "bg-zinc-400"}
-                                    {:label "Days to payday" :value (if pd (str pd-until) "–")
-                                     :amount (or pd-until 0) :cls "bg-brand-600"}]})
-        :stats [["Bills coming" (str bills) (when (zero? bills) "text-zinc-400")]
-                ["Money coming in" (str income) (when (zero? income) "text-zinc-400")]
-                ["Overdue to-dos" (str overdue-todos) (if (pos? overdue-todos) "text-rose-600" "text-zinc-400")]]}))))
+  (let [today    (LocalDate/now)
+        pd       (u.time/next-payday today payday)
+        pd-until (when pd (u.time/days-until today pd))
+        dated    (keep #(when-let [d (:event/date %)] (assoc % ::date (LocalDate/parse d))) events)
+        ahead    (sort-by ::date (remove #(or (:event/done %) (.isBefore ^LocalDate (::date %) today)) dated))
+        bill?    #(= :bill (or (:event/type %) :general))
+        next-bill (first (filter bill? ahead))
+        bills-before (count (filter #(and (bill? %) (or (nil? pd) (not (.isAfter ^LocalDate (::date %) pd)))) ahead))
+        overdue-todos (count (filter #(and (= :todo (or (:event/type %) :general))
+                                           (not (:event/done %))
+                                           (.isBefore ^LocalDate (::date %) today))
+                                     dated))]
+    (hero/card
+     {:label "Next payday"
+      :badge (when pd (hero/badge (u.time/format-date pd)))
+      :value (cond (nil? pd) "-" (zero? pd-until) "Today" :else (str pd-until))
+      :unit (cond (nil? pd) "payday not set"
+                  (zero? pd-until) "is payday"
+                  :else (str "day" (when (not= 1 pd-until) "s") " until payday"))
+      :verdict (cond
+                 (pos? overdue-todos) {:text (str overdue-todos " to-do" (when (not= 1 overdue-todos) "s") " overdue") :tone :bad}
+                 (pos? bills-before) {:text (str bills-before " bill" (when (not= 1 bills-before) "s") " before payday") :tone :neutral}
+                 pd {:text "Nothing due before payday" :tone :good})
+      :stats [["Next bill" (if next-bill
+                             (str (:event/title next-bill) " · " (u.time/format-date (::date next-bill)))
+                             "None coming")]
+              ["Bills before payday" (str bills-before) (when (zero? bills-before) "text-zinc-400")]
+              ["Overdue to-dos" (str overdue-todos) (if (pos? overdue-todos) "text-rose-600" "text-zinc-400")]]})))

@@ -34,35 +34,30 @@
       stored)))
 
 (defn- business-hero
-  "A business has no payday: the same header card, leading with the next
-   SARS date, and how far through the month it is."
+  "A business has no payday: its hero leads with the next SARS date, then
+   what it is, the next bill, and any overdue to-dos."
   [events]
   (let [today  (LocalDate/now)
-        ahead  (filter #(and (:event/date %) (not (.isBefore (LocalDate/parse (:event/date %)) today))) events)
+        dated  (keep #(when-let [d (:event/date %)] (assoc % ::date (LocalDate/parse d))) events)
+        ahead  (sort-by ::date (remove #(or (:event/done %) (.isBefore ^LocalDate (::date %) today)) dated))
         sars   (first (filter :event/auto ahead))
-        d      (some-> sars :event/date LocalDate/parse)
+        d      (::date sars)
         days   (when d (.between java.time.temporal.ChronoUnit/DAYS today d))
-        length (.lengthOfMonth today)
-        day    (.getDayOfMonth today)]
+        short  #(.format ^LocalDate % (java.time.format.DateTimeFormatter/ofPattern "d MMM"))
+        next-bill (first (filter #(and (= :bill (:event/type %)) (not (:event/auto %))) ahead))
+        overdue (count (filter #(and (= :todo (:event/type %)) (not (:event/done %)) (.isBefore ^LocalDate (::date %) today)) dated))]
     (hero/card
      {:label "Next SARS date"
-      :badge (when d (hero/badge (.format d (java.time.format.DateTimeFormatter/ofPattern "d MMM"))))
+      :badge (when d (hero/badge (short d)))
       :verdict (cond (nil? d) nil
                      (<= days 7) {:text (if (zero? days) "Due today" (str "Due in " days " day" (when (not= 1 days) "s"))) :tone :bad}
                      (<= days 21) {:text (str "Due in " days " days") :tone :warn}
                      :else {:text "Nothing due soon" :tone :good})
       :value (cond (nil? d) "-" (zero? days) "Today" :else (str days))
       :unit (cond (nil? d) "no SARS dates yet" (zero? days) "is due" :else (str "day" (when (not= 1 days) "s") " to go"))
-      :reading (if sars
-                 (:event/title sars)
-                 "Register for VAT, or set a company's financial year, in Settings.")
-      :picture (hero/bars {:title (.format today (java.time.format.DateTimeFormatter/ofPattern "MMMM yyyy"))
-                           :of length
-                           :rows [{:label "Days gone" :value (str day " of " length) :amount day :cls "bg-zinc-400"}
-                                  {:label "Days left" :value (str (- length day)) :amount (- length day) :cls "bg-brand-600"}]})
-      :stats [["SARS dates coming" (str (count (filter :event/auto ahead)))]
-              ["Bills coming" (str (count (filter #(and (= :bill (:event/type %)) (not (:event/auto %))) ahead)))]
-              ["Money coming in" (str (count (filter #(= :income (:event/type %)) ahead)))]]})))
+      :stats [["What's due" (if sars (:event/title sars) "Set up VAT or a year end in Settings")]
+              ["Next bill" (if next-bill (str (:event/title next-bill) " · " (short (::date next-bill))) "None coming")]
+              ["Overdue to-dos" (str overdue) (if (pos? overdue) "text-rose-600" "text-zinc-400")]]})))
 
 (defn page [ctx]
   (let [pd     (payday ctx)

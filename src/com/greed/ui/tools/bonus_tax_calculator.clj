@@ -83,7 +83,7 @@ on htmx:afterRequest remove .opacity-50 from #bonus-result"}
         [:p {:class "text-sm font-medium text-zinc-500"} "No salary data yet"]
         [:p {:class "mt-1 max-w-xs text-xs text-zinc-500"}
          "Add your salary in "
-         [:a {:href "/app/finances/#salary" :class "font-medium text-zinc-900 hover:underline"} "Budget"]
+         [:a {:href "/app/payslip" :class "font-medium text-zinc-900 hover:underline"} "Budget"]
          " and your age in "
          [:a {:href "/app/settings" :class "font-medium text-zinc-900 hover:underline"} "Settings"]
          " to enable auto assessment."]]))))

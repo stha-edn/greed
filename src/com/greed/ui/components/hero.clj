@@ -1,21 +1,25 @@
 (ns com.greed.ui.components.hero
-  "The header card at the top of every tab, built one way: a small label
-   (with an optional badge), one headline figure with its unit, one line
-   reading it, bars on the right, and three supporting figures underneath.
-   Every card uses bars, never rings: bars can show both a share of a whole
-   (scaled to the whole with `:of`) and amounts side by side, so one picture
-   fits every tab. They animate the same way as the rest of the app.")
+  "The header card at the top of every tab, kept simple: a small label
+   (with an optional badge), one big figure with its unit, a short status,
+   and three key numbers. Nothing else: the breakdowns and bars live in the
+   page's sections below. The card is white with a faint brand wash, so it
+   stands out without shouting.
+
+   `bars` stays here for the page sections and the Home page, which use it
+   on their own.")
 
 (def panel-class "relative overflow-hidden rounded-lg bg-white ring-1 ring-zinc-200/70")
 
 (defn badge
-  "A small pill for the label row, e.g. a payday or a due date."
+  "A short fact for the label row, e.g. a payday or a tax year, shown as
+   plain text after the label (\"Left over in your plan · Payday 25 Nov\").
+   Not a pill: a hero has one pill, its status."
   [text & {:keys [tone]}]
-  [:span {:class (str "flex-shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 "
+  [:span {:class (str "text-sm font-medium "
                       (case tone
-                        :brand "bg-brand-50 text-brand-700 ring-brand-600/20"
-                        :rose  "bg-rose-50 text-rose-700 ring-rose-600/20"
-                        "bg-zinc-100 text-zinc-900 ring-zinc-200"))}
+                        :brand "text-brand-700"
+                        :rose  "text-rose-700"
+                        "text-zinc-700"))}
    text])
 
 (defn- pct [part whole]
@@ -51,19 +55,23 @@
   "What a term means, in a sentence. Shown by `tip` as a small (i)."
   {:money-in        "Everything that came into your account: salary, payments from clients, refunds. Money moved from your own other accounts is left out."
    :money-out       "Everything that left your account, apart from money moved to your own other accounts."
+   :spent-vs-last   "This month's money out on your bank statements, against last month's. Up is more spent."
    :left-over       "Money in minus money out: what you still have from the month."
    :planned         "What your budget says you will spend in the month."
+   :not-in-budget   "Money out that didn't match a budget item by its reference: everyday spending like groceries, fuel and eating out."
    :in-budget       "Payments on the statement that match a budget item by its reference, such as a debit order. They are checked against that item, not counted twice."
    :own-accounts    "Money moved between your own accounts, such as to savings. It is not spending, so it is left out of money in and out."
-   :tax-per-rand    "Of every R1 you earn in the year, how much goes to SARS, after rebates and deductions."
+   :deductions      "Pension, provident fund, an RA and medical aid on your payslip lower the tax taken each month. Add them under Salary and deductions on Budget."
+   :tax-per-rand    "The share of what you earn in the year that goes to SARS, after rebates and deductions. 26% means 26c of every R1."
    :top-rate        "The rate on your next rand of income. Only the part of your income inside the top bracket is taxed at this rate, not all of it."
-   :saved           "Of every R1 that comes in, how much your budget puts away as savings. 20c (20%) is a strong goal."
+   :saved           "The share of what comes in that your budget puts away as savings. 7% means 7c of every R1. 20% is a strong goal."
    :pay-period      "The days from one payday to the next. The daily amount is what is left over, spread over the days until payday."
    :bank-fees       "What the bank charged you, from the fee lines on your statements."
    :set-aside       "Money the business puts away each month for SARS, VAT and reserves, so it is ready when payments are due."
    :vat-to-pay      "VAT charged on sales, minus VAT paid on costs. This is what goes to SARS on the VAT201 for the period."
    :vat-period      "The two months each VAT return covers. Category A periods end in odd months, B in even months; C is monthly."
    :provisional-tax "A company pays its income tax in advance, in two payments during its financial year and a top-up after it ends."
+   :profit-tax      "The share of taxable profit that goes to SARS. 21% means 21c of every R1 of profit."
    :sbc             "A small business corporation pays less company tax on its first R550,000 or so of taxable income, on SARS's sliding scale. Above that it is the normal 27%."
    :taxable-income  "Income minus the costs SARS lets you deduct. Tax is worked out on this amount."})
 
@@ -108,33 +116,58 @@
    [:p {:class "whitespace-nowrap text-xs font-medium text-zinc-500"} label (when term (tip term))]
    [:p {:class (str "mt-1 truncate text-sm font-semibold tabular-nums sm:text-lg " (or cls "text-zinc-900"))} value]])
 
+(defn- shell
+  "The surface every hero sits on: white, with a faint brand wash."
+  [& body]
+  (into
+   [:section {:class "relative overflow-hidden rounded-xl bg-gradient-to-br from-brand-50/70 via-white to-white ring-1 ring-zinc-200/70"}]
+   body))
+
 (defn card
   "The header card. Options:
-     :label   the small grey label        :badge  a pill beside it
+     :label   the small label             :badge  a pill beside it
      :value   the headline figure         :unit   its muted unit
-     :reading the line under it           :tone   :rose for a warning
+     :tone    :rose for a warning         :footer anything after (a link, say)
      :verdict {:text :tone} a short status, e.g. {:text \"R760 under plan\" :tone :good}
-     :picture (bars ...), always given   :stats  three [label value cls tip-term]
-     :footer  anything after the stats (a link, say)"
-  [{:keys [label badge value unit reading tone picture stats footer] verdict-map :verdict}]
-  [:section {:class panel-class}
-   [:div {:class "relative flex flex-col px-6 py-6 sm:px-8 sm:py-7"}
-    [:div {:class "grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center"}
-     [:div {:class "min-w-0"}
-      [:div {:class "flex items-center gap-2.5"}
-       [:p {:class "text-sm font-medium text-zinc-500"} label]
-       [:div {:class "flex-1"}]
-       badge]
-      [:div {:class "mt-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 sm:mt-5"}
-       [:p {:class (str "text-3xl font-semibold leading-none tracking-[-0.03em] tabular-nums sm:text-4xl "
-                        (if (= :rose tone) "text-rose-700" "text-zinc-900"))}
-        value]
-       (when unit [:span {:class "text-sm font-medium text-zinc-500"} unit])]
-      (when verdict-map [:div {:class "mt-3"} (verdict verdict-map)])
-      (when reading
-        [:p {:class (str "mt-2 text-sm " (if (= :rose tone) "text-rose-700" "text-zinc-500"))} reading])]
-     picture]
+     :stats   three [label value cls tip-term]
+   :reading and :picture are accepted but not shown: the hero keeps to one
+   figure, its status and three numbers."
+  [{:keys [label badge value unit tone stats footer] verdict-map :verdict}]
+  (shell
+   [:div {:class "px-6 py-6 sm:px-8 sm:py-7"}
+    ;; the label (and its fact) on the left; on desktop the status pill in
+    ;; the top right corner, on a phone under the figure
+    [:div {:class "flex items-start justify-between gap-4"}
+     [:p {:class "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-medium text-zinc-500"}
+      [:span label]
+      (when badge (list [:span {:aria-hidden "true" :class "text-zinc-300"} "·"] badge))]
+     (when verdict-map [:div {:class "hidden flex-shrink-0 sm:block"} (verdict verdict-map)])]
+    [:p {:class "mt-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1"}
+     [:span {:class (str "text-4xl font-semibold leading-none tracking-[-0.035em] tabular-nums sm:text-5xl "
+                         (if (= :rose tone) "text-rose-700" "text-zinc-900"))}
+      value]
+     (when unit [:span {:class "text-sm font-medium text-zinc-500"} unit])]
+    (when verdict-map [:div {:class "mt-3 sm:hidden"} (verdict verdict-map)])
     (when (seq stats)
-      [:div {:class "mt-6 grid grid-cols-3 gap-4 border-t border-zinc-100 pt-4"}
+      [:div {:class "mt-6 grid grid-cols-3 gap-4 border-t border-zinc-200/60 pt-5"}
        (map stat (take 3 stats))])
-    footer]])
+    footer]))
+
+(defn empty-card
+  "The card when there is nothing to show yet: what it will show, and the
+   way in. `actions` are [text href] pairs; the first is the main one."
+  [{:keys [label title body actions]}]
+  (shell
+   [:div {:class "px-6 py-7 sm:px-8 sm:py-8"}
+    (when label [:p {:class "text-sm font-medium text-zinc-500"} label])
+    [:p {:class "mt-3 max-w-[32ch] text-2xl font-semibold tracking-[-0.025em] text-zinc-900"} title]
+    (when body [:p {:class "mt-2 max-w-[60ch] text-sm leading-relaxed text-zinc-600"} body])
+    (when (seq actions)
+      [:div {:class "mt-5 flex flex-wrap gap-3"}
+       (for [[i [text href]] (map-indexed vector actions)]
+         [:a {:href href
+              :class (str "inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 "
+                          (if (zero? i)
+                            "bg-zinc-900 text-white hover:bg-zinc-800"
+                            "bg-white text-zinc-900 ring-1 ring-zinc-200 hover:bg-zinc-50"))}
+          text])])]))

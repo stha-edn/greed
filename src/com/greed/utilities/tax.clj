@@ -4,25 +4,35 @@
 (def ^:private default-age-secondary-rebate 65)
 (def ^:private default-age-tertiary-rebate 75)
 
-;; SARS medical aid tax credit (monthly) — used by the tax returns simulator
-;; and the tax page's deductions panel.
-(def ^:private mtc-main 364)
-(def ^:private mtc-additional 246)
+;; Medical aid credit and the retirement deduction come from the tax config,
+;; so each year's values live with that year's brackets (tax.edn for now,
+;; tax_returns.edn for the returns simulator's year).
 
 (defn medical-tax-credit
-  "Annual medical aid tax credit: R364/month for the member and first
-   dependant, R246/month for each additional dependant."
-  [dependants]
-  (let [main-and-first (min (inc dependants) 2)
-        extra (max 0 (dec dependants))]
-    (* 12 (+ (* main-and-first mtc-main)
-             (* extra mtc-additional)))))
+  "Annual medical scheme fees tax credit: :main a month for the member and
+   the first dependant, :additional for each further dependant."
+  ([dependants] (medical-tax-credit dependants (c/get-tax-config)))
+  ([dependants config]
+   (let [{:keys [main additional] :or {main 376 additional 254}} (:medical-credit config)
+         main-and-first (min (inc dependants) 2)
+         extra (max 0 (dec dependants))]
+     (* 12 (+ (* main-and-first main)
+              (* extra additional))))))
 
 (defn ra-deduction
-  "Retirement annuity deduction: contributions up to 27.5% of income or
-   R350,000, whichever is lower."
-  [annual-income ra-annual]
-  (min ra-annual (* 0.275 annual-income) 350000))
+  "Retirement deduction (pension, provident and RA together): contributions
+   up to :rate of income, at most :cap a year."
+  ([annual-income contributions] (ra-deduction annual-income contributions (c/get-tax-config)))
+  ([annual-income contributions config]
+   (let [{:keys [rate cap] :or {rate 0.275 cap 430000}} (:retirement-deduction config)]
+     (min contributions (* rate annual-income) cap))))
+
+(defn uif
+  "The employee's monthly UIF: :rate of the salary, up to :monthly-ceiling."
+  ([monthly-salary] (uif monthly-salary (c/get-tax-config)))
+  ([monthly-salary config]
+   (let [{:keys [rate monthly-ceiling] :or {rate 0.01 monthly-ceiling 17712}} (:uif config)]
+     (* rate (min (max 0 monthly-salary) monthly-ceiling)))))
 
 (defn additional-medical-credit
   "Section 6B additional medical expense credit: 33.3% of qualifying expenses

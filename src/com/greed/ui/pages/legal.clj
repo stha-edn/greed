@@ -65,12 +65,15 @@
      (bullet
       "Your salary, bank and account type, and payday."
       "Your budget items, goals, savings amounts and calendar events."
-      "Tax details such as medical aid and retirement annuity contributions."
+      "Payslip deductions you add, such as pension, medical aid, retirement annuity and others, and the take-home pay on your payslip."
       "Businesses you run: their name, type, VAT and tax settings, budget, and the people you invite.")]
     [:p "This information belongs to you. It's stored so we can calculate your numbers and show you your plan, not so we can profile you."])
    (section
+    "Payslips"
+    [:p "When you upload a PDF payslip, greed reads it in memory and saves only the figures it needs to work out your tax: your gross pay, PAYE, UIF, pension, medical aid, retirement annuity, other deductions, taxable benefits, net pay and the pay month. Your name, ID number, tax number, bank details and address on the payslip are not saved. The file itself is never written to disk or kept. You can change or clear these figures at any time on the Payslip page."])
+   (section
     "Bank statements"
-    [:p "When you upload a PDF statement, greed reads it in memory and saves only monthly totals: money in and out, totals per category and per payee (with dates and account numbers taken out), and bank fees. The file itself is never written to disk or kept. You can delete a month's totals at any time on the Banking page."])
+    [:p "When you upload a PDF statement, greed reads it in memory and saves only monthly totals: money in and out, totals per category and per payee (with dates and account numbers taken out), and bank fees. The file itself is never written to disk or kept. You can delete a month's totals at any time on the Statements page."])
    (section
     "Businesses and the people you invite"
     [:p "A business's budget, statements and tax figures are kept apart from your personal ones. The people you invite to a business can see and work with that business's information, but never your personal budget or statements. An owner of the business decides who is invited and can remove people."])
