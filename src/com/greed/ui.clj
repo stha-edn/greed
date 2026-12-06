@@ -67,8 +67,10 @@ CSS rebuild. */"
    ctx
    [:div {:class "flex min-h-screen bg-zinc-50"}
     (headers/app ctx)
-    [:main {:class "flex-1 min-w-0 pt-[calc(3.5rem+env(safe-area-inset-top))] md:pt-0 md:ml-64 min-h-screen flex flex-col"}
-     [:div {:class "p-6 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-6 flex-1 min-w-0"}
+    ;; on a phone the bottom bar is fixed over the page: keep the room for it
+    ;; under everything, the footer included
+    [:main {:class "flex-1 min-w-0 pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pt-0 md:pb-0 md:ml-64 min-h-screen flex flex-col"}
+     [:div {:class "p-6 pb-10 flex-1 min-w-0"}
       body]
      (footer/app-footer)]
     (alerts/toasts ctx :in-app? true)

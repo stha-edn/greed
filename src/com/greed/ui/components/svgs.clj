@@ -221,7 +221,7 @@
     {:stroke-linecap "round",
      :stroke-linejoin "round",
      :d
-     "M12 21V12.75M15.75 21V12.75M8.25 21V12.75M3 9L12 3L21 9M19.5 21V10.3325C17.0563 9.94906 14.5514 9.75 12 9.75C9.44861 9.75 6.94372 9.94906 4.5 10.3325V21M3 21H21M12 6.75H12.0075V6.7575H12V6.75Z"}]])
+     "M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z"}]])
 
 (defn target []
   [:svg
@@ -396,3 +396,86 @@
    [:path
     {:fill "currentColor"
      :d "M349.33,69.33a93.62,93.62,0,0,1,93.34,93.34V349.33a93.62,93.62,0,0,1-93.34,93.34H162.67a93.62,93.62,0,0,1-93.34-93.34V162.67a93.62,93.62,0,0,1,93.34-93.34H349.33m0-37.33H162.67C90.8,32,32,90.8,32,162.67V349.33C32,421.2,90.8,480,162.67,480H349.33C421.2,480,480,421.2,480,349.33V162.67C480,90.8,421.2,32,349.33,32Z M377.33,162.67a28,28,0,1,1,28-28A27.94,27.94,0,0,1,377.33,162.67Z M256,181.33A74.67,74.67,0,1,1,181.33,256,74.75,74.75,0,0,1,256,181.33M256,144A112,112,0,1,0,368,256,112,112,0,0,0,256,144Z"}]])
+
+;; ---------------------------------------------------------------------------
+;; greed's own icons, for the menu: one style, 1.75 rounded strokes on a 24
+;; grid, with one part tinted (duotone). Each says what its page is about.
+
+(def ^:private duo {:fill "currentColor" :fill-opacity "0.16"})
+(def ^:private solid {:fill "currentColor" :stroke "none"})
+
+(defn- icon [& body]
+  (into [:svg {:xmlns "http://www.w3.org/2000/svg" :viewBox "0 0 24 24" :fill "none"
+               :stroke "currentColor" :stroke-width "1.75" :stroke-linecap "round"
+               :stroke-linejoin "round" :aria-hidden "true" :class "size-6"}]
+        body))
+
+(defn icon-home
+  "Home: bento tiles, the overview."
+  []
+  (icon [:rect (merge duo {:x "3.5" :y "3.5" :width "7.5" :height "9" :rx "2.5"})]
+        [:rect {:x "13" :y "3.5" :width "7.5" :height "5.5" :rx "2.5"}]
+        [:rect {:x "13" :y "11" :width "7.5" :height "9.5" :rx "2.5"}]
+        [:rect {:x "3.5" :y "14.5" :width "7.5" :height "6" :rx "2.5"}]))
+
+(defn icon-tax
+  "Tax: a coin with a bite taken out of it, and the crumbs."
+  []
+  (icon [:path (merge duo {:d "M10.52 4.13A8.5 8.5 0 1 0 20.37 13.98A2.4 2.4 0 0 1 17.09 10.7A2.4 2.4 0 0 1 13.8 7.41A2.4 2.4 0 0 1 10.52 4.13Z"})]
+        [:path {:d "M10.02 7.05A5.8 5.8 0 0 0 13 18.21" :stroke-opacity "0.55"}]
+        [:circle (merge solid {:cx "20.6" :cy "5.3" :r "1"})]
+        [:circle (merge solid {:cx "22.4" :cy "8.5" :r "0.7"})]))
+
+(defn icon-payslip
+  "Payslip: a slip with a torn edge."
+  []
+  (icon [:path (merge duo {:d "M6.5 3.5h11a2 2 0 0 1 2 2v15l-2.5-1.6-2.5 1.6-2.5-1.6-2.5 1.6-2.5-1.6-2.5 1.6v-15a2 2 0 0 1 2-2Z"})]
+        [:path {:d "M8.5 8h4.5M8.5 11.5h7M8.5 15h2.5M14 15h1.5"}]))
+
+(defn icon-statements
+  "Statements: a card with money in and money out."
+  []
+  (icon [:rect (merge duo {:x "3" :y "5" :width "18" :height "14" :rx "3.5"})]
+        [:path {:d "M8.5 9v6m0 0-2-2m2 2 2-2M15.5 15V9m0 0-2 2m2-2 2 2"}]))
+
+(defn icon-budget
+  "Budget: allocation sliders."
+  []
+  (icon [:path {:d "M4 7h16M4 12h16M4 17h16"}]
+        [:circle (merge duo {:cx "15" :cy "7" :r "2.3"})]
+        [:circle (merge duo {:cx "8.5" :cy "12" :r "2.3"})]
+        [:circle (merge duo {:cx "13" :cy "17" :r "2.3"})]))
+
+(defn icon-vat
+  "VAT: a price tag with a percent."
+  []
+  (icon [:path (merge duo {:d "M3.5 11.6V5a1.5 1.5 0 0 1 1.5-1.5h6.6c.4 0 .78.16 1.06.44l7.4 7.4a1.5 1.5 0 0 1 0 2.12l-6.6 6.6a1.5 1.5 0 0 1-2.12 0l-7.4-7.4a1.5 1.5 0 0 1-.44-1.06Z"})]
+        [:path {:d "m9.5 14.5 4.5-4.5"}]
+        [:circle {:cx "9.6" :cy "10.1" :r "0.9"}]
+        [:circle {:cx "13.9" :cy "14.4" :r "0.9"}]))
+
+(defn icon-calendar
+  "Calendar: one day that matters."
+  []
+  (icon [:rect {:x "3.5" :y "5" :width "17" :height "15.5" :rx "3.5"}]
+        [:path {:d "M8 3v4M16 3v4M3.5 10h17"}]
+        [:rect (merge solid {:x "13" :y "13" :width "4" :height "4" :rx "1.2"})]))
+
+(defn icon-goals
+  "Goals: a flag to reach."
+  []
+  (icon [:path {:d "M6 21V4"}]
+        [:path (merge duo {:d "M6 4.5h11.5l-2.3 3.75 2.3 3.75H6"})]))
+
+(defn icon-insights
+  "Insights: a sparkline."
+  []
+  (icon [:rect (merge duo {:x "3.5" :y "3.5" :width "17" :height "17" :rx "4.5"})]
+        [:path {:d "m7 15.5 3-3.5 3 2 4-5.5"}]
+        [:circle (merge solid {:cx "17" :cy "8.5" :r "1.3"})]))
+
+(defn icon-plan
+  "Plan: a gem."
+  []
+  (icon [:path (merge duo {:d "M7 4h10l3.5 5L12 20 3.5 9Z"})]
+        [:path {:d "M3.5 9h17M9.5 4 8.5 9 12 20l3.5-11-1-5"}]))

@@ -90,16 +90,16 @@
   "The pages greed is about, in every profile: Home, tax, then where the
    money goes (statements) and the plan (budget). Personal's payslip and a
    VAT vendor's VAT come right after tax (see app-links)."
-  [{:href "/app"            :label "Home"       :icon (svgs/squares-2x2)}
-   {:href "/app/tax"        :label "Tax"        :icon (svgs/percent-badge)}
-   {:href "/app/statements" :label "Statements" :icon (svgs/banknotes)}
-   {:href "/app/finances/"  :label "Budget"     :icon (svgs/credit-card)}])
+  [{:href "/app"            :label "Home"       :icon (svgs/icon-home)}
+   {:href "/app/tax"        :label "Tax"        :icon (svgs/icon-tax)}
+   {:href "/app/statements" :label "Statements" :icon (svgs/icon-statements)}
+   {:href "/app/finances/"  :label "Budget"     :icon (svgs/icon-budget)}])
 
 (def ^:private more-links
   "Secondary pages, kept out of the way under More."
-  [{:href "/app/calendar"  :label "Calendar" :icon (svgs/calendar)}
-   {:href "/app/goals"     :label "Goals"    :icon (svgs/target)}
-   {:href "/app/insights"  :label "Insights" :icon (svgs/chart-bar)}])
+  [{:href "/app/calendar"  :label "Calendar" :icon (svgs/icon-calendar)}
+   {:href "/app/goals"     :label "Goals"    :icon (svgs/icon-goals)}
+   {:href "/app/insights"  :label "Insights" :icon (svgs/icon-insights)}])
 
 (defn- app-links
   "The core links for the current profile: tax, then Personal's payslip or
@@ -109,8 +109,8 @@
     (concat [home tax]
             (if business
               (when (:business/vat-registered business)
-                [{:href "/app/vat" :label "VAT" :icon (svgs/percent-badge)}])
-              [{:href "/app/payslip" :label "Payslip" :icon (svgs/document-text)}])
+                [{:href "/app/vat" :label "VAT" :icon (svgs/icon-vat)}])
+              [{:href "/app/payslip" :label "Payslip" :icon (svgs/icon-payslip)}])
             money)))
 
 (defn- more-nav
@@ -175,7 +175,7 @@
       (more-nav uri)
       [:div {:class "mt-auto pt-4 border-t border-zinc-200"}
        [:nav {:class "space-y-0.5 mb-4"}
-        (nav-link "/app/plan" "Plan" (svgs/gift) (link-active? uri "/app/plan"))
+        (nav-link "/app/plan" "Plan" (svgs/icon-plan) (link-active? uri "/app/plan"))
         [:a {:href "/app/settings"
              :class "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors duration-150 active:opacity-70 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-400"}
          [:span {:class "w-5 h-5 flex-shrink-0 [&_svg]:w-full [&_svg]:h-full"} (svgs/cog)]
@@ -293,8 +293,9 @@
                  :d "M6 18L18 6M6 6l12 12"}]]]]
       [:div {:class "flex flex-col flex-1 px-3 py-5 overflow-y-auto"}
        (profile-switcher ctx (data/session-business ctx))
+       ;; every page: the main ones (also in the bottom bar), then More
        [:nav {:class "space-y-0.5"}
-        (for [item (drop 5 (app-links (data/session-business ctx)))]
+        (for [item (app-links (data/session-business ctx))]
           (nav-link (:href item) (:label item) (:icon item) (link-active? uri (:href item))))
         (when admin?
           (nav-link "/app/admin/users" "Users" (svgs/users) (link-active? uri "/app/admin/users")))]
@@ -304,7 +305,7 @@
           (nav-link (:href item) (:label item) (:icon item) (link-active? uri (:href item))))]
        [:div {:class "mt-auto pt-4 border-t border-zinc-200"}
         [:nav {:class "space-y-0.5 mb-4"}
-         (nav-link "/app/plan" "Plan" (svgs/gift) (link-active? uri "/app/plan"))
+         (nav-link "/app/plan" "Plan" (svgs/icon-plan) (link-active? uri "/app/plan"))
          [:a {:href "/app/settings"
               :class "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors duration-150 active:opacity-70 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-400"}
           [:span {:class "w-5 h-5 flex-shrink-0 [&_svg]:w-full [&_svg]:h-full"} (svgs/cog)] "Settings"]]
