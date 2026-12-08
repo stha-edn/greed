@@ -6,7 +6,7 @@
 
 (def features
   {:free     {:line "Your tax, from your payslip."
-              :items ["Tax from your PaySpace payslip, PAYE checked"
+              :items ["Tax from your payslip, PAYE checked"
                       "Your deductions: pension, medical aid, RA"
                       "One statement month"
                       "Budget, goals, calendar and insights"

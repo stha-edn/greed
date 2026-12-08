@@ -1,7 +1,7 @@
 (ns com.greed.ui.app.salary
   "Salary and deductions, on Budget (Tax links to it, see tax-link).
 
-   Payslip first: upload a PaySpace payslip and the form is laid out around
+   Payslip first: upload a payslip and the form is laid out around
    it. What the payslip showed is marked \"From payslip\", stays editable,
    and shows \"Edited · payslip said R...\" with an Undo once changed; below
    it, only what a payslip can't show (payday, dependants, medical aid or an
@@ -233,13 +233,13 @@
 
 (def ^:private upload-errors
   {:no-file "Choose your payslip PDF first."
-   :too-large "That file is too big for a payslip. Download the payslip PDF from PaySpace again."
-   :not-pdf "That isn't a PDF. Download your payslip from PaySpace as a PDF."
+   :too-large "That file is too big for a payslip. Download the payslip PDF again."
+   :not-pdf "That isn't a PDF. Download your payslip as a PDF."
    :too-many-pages "That PDF has too many pages for one payslip."
    :password-protected "That payslip is password-protected. Open it, save a copy without the password, then upload that."
-   :no-text "That PDF has no text in it, so it may be a scan or a photo. Download the payslip from PaySpace instead."
+   :no-text "That PDF has no text in it, so it may be a scan or a photo. Download the payslip PDF from your payroll portal instead."
    :unreadable "That PDF could not be read. Try downloading it again."
-   :not-a-payslip "greed can read PaySpace payslips for now. You can still fill this in yourself."})
+   :not-a-payslip "greed couldn't find the gross and net pay on this payslip. You can still fill this in yourself."})
 
 (defn- upload-input
   "The file picker: choosing a file uploads it (the form around it posts on
@@ -372,7 +372,7 @@
      [:div {:class "rounded-lg border-2 border-dashed border-zinc-300 bg-zinc-50/60 px-5 py-6 text-center"}
       [:p {:class "text-sm font-semibold text-zinc-900"} "Start with your payslip"]
       [:p {:class "mx-auto mt-1 max-w-[42ch] text-xs leading-relaxed text-zinc-500"}
-       "Upload your PaySpace payslip (PDF) and greed fills this in. The file is read, never kept."]
+       "Upload your payslip (PDF) and greed fills this in. The file is read, never kept."]
       [:div {:class "mt-4"}
        (upload-input "Upload payslip" "inline-flex rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800")]
       (when error (error-note error))]

@@ -1,17 +1,28 @@
 (ns com.greed.payslips.core
   "Reading an uploaded payslip PDF, in memory: the file is never stored.
-   PaySpace for now (com.greed.payslips.payspace)."
-  (:require [com.greed.payslips.payspace :as payspace]
+   PaySpace payslips by their layout (com.greed.payslips.payspace); any
+   other payslip by its wording (com.greed.payslips.generic)."
+  (:require [com.greed.payslips.generic :as generic]
+            [com.greed.payslips.payspace :as payspace]
             [com.greed.statements.pdf :as pdf]))
 
+(defn read-text
+  "The payslip in the text: the PaySpace reader for a PaySpace payslip,
+   otherwise the general one. Both give payspace/read-text's shape."
+  [text]
+  (let [p (when (payspace/payspace? text) (payspace/read-text text))]
+    (if (and (:gross p) (:net-pay p))
+      p
+      (generic/read-text text))))
+
 (defn read-payslip-pdf
-  "The payslip in the PDF's bytes (see payspace/read-text), or {:error kw}:
+  "The payslip in the PDF's bytes (see read-text), or {:error kw}:
    pdf/pdf->text's errors, or :not-a-payslip."
   [^bytes bs]
   (let [{:keys [text error]} (pdf/pdf->text bs)]
     (if error
       {:error error}
-      (payspace/read-text text))))
+      (read-text text))))
 
 (defn- whole [x] (int (Math/round (double (or x 0)))))
 

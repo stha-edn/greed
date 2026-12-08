@@ -60,9 +60,12 @@
       (re-find #"^Net Pay\b" line)            :net)))
 
 (defn payspace?
-  "True when the text reads like a PaySpace payslip."
+  "True when the text reads like a PaySpace payslip: its totals, and the
+   Tax Code column with SARS source codes. Other payroll systems print
+   \"Total Earnings\" and \"Net Pay\" too."
   [text]
-  (every? #(str/includes? text %) ["Total Earnings" "Total Deductions" "Net Pay"]))
+  (and (every? #(str/includes? text %) ["Total Earnings" "Total Deductions" "Net Pay" "Tax Code"])
+       (boolean (re-find #"\b3[67]\d\d\b" text))))
 
 (def ^:private deduction-codes
   {"4102" :paye "4141" :uif "4001" :pension "4003" :pension "4005" :medical "4006" :ra})

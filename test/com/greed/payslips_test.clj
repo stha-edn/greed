@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [com.greed.payslips.core :as payslips]
+            [com.greed.payslips.generic :as generic]
             [com.greed.payslips.payspace :as payspace]))
 
 ;; A made-up PaySpace payslip, as PDFBox gives its text (sorted by position:
@@ -70,3 +71,86 @@
       (is (= [6000 false]
              ((juxt :ra-annual :ra-from-salary?)
               (payslips/->form (dissoc (payspace/read-text sample) :ra) current)))))))
+
+;; ---------------------------------------------------------------------------
+;; Any other payslip: made-up layouts in the shapes other payroll systems
+;; print. Fake names and figures.
+
+(def ^:private sap-style
+  ;; one column, decimal commas, thousands grouped with a space, employer
+  ;; and year-to-date lines that must be left out
+  (str/join "\n"
+            ["Remuneration Statement"
+             "Period 11.2026 November 2026"
+             "Personnel No 00012345 Name A N Other"
+             "Payments Amount"
+             "Basic Salary 38 500,00"
+             "Car Allowance 4 000,00"
+             "Gross Pay 42 500,00"
+             "Deductions"
+             "PAYE Tax 7 000,00"
+             "UIF Employee Contribution 177,12"
+             "Example Pension Fund Employee 3 000,00"
+             "Medical Aid Employee 2 400,00"
+             "Union Fees 120,00"
+             "Total Deductions 12 697,12"
+             "Net Pay 29 802,88"
+             "Employer Contributions"
+             "Pension Fund Employer 3 400,00"
+             "UIF Employer 177,12"
+             "Gross Pay YTD 382 500,00 Tax YTD 63 000,00"]))
+
+(def ^:private two-columns
+  ;; earnings and deductions side by side, so they share lines
+  (str/join "\n"
+            ["Employee: Jane Sample Pay Date: 25/11/2026 Period: November 2026"
+             "Earnings Deductions"
+             "Basic Salary 25,000.00 PAYE 2,950.00"
+             "Overtime 1,200.00 UIF 177.12"
+             "Commission 3,800.00 Provident Fund 1,875.00"
+             "Total Earnings 30,000.00 Total Deductions 5,002.12"
+             "Net Pay 24,997.88"
+             "Year-to-date: Taxable earnings 270,000.00 Tax 26,550.00"]))
+
+(def ^:private bare
+  ;; no total deductions, rand signs
+  (str/join "\n"
+            ["Payslip" "Salary R 20 000.00" "Gross salary R20,000.00" "PAYE R2,163.00"
+             "UIF R177.12" "Net salary R17,659.88" "Month: October 2026"]))
+
+(defn- about= [a b] (< (Math/abs (- (double a) (double b))) 0.01))
+
+(deftest generic-reads-other-payslips
+  (testing "one column, employer and year-to-date lines left out"
+    (let [p (generic/read-text sap-style)]
+      (is (about= 42500 (:gross p)))
+      (is (about= 29802.88 (:net-pay p)))
+      (is (= [7000.0 177.12 3000.0 2400.0 0.0] ((juxt :paye :uif :pension :medical :ra) p)))
+      (testing "what it can't name is one other deduction"
+        (is (= [{:name "Other deductions" :amount 120.0}] (:others p))))
+      (is (= "November 2026" (:run p)))))
+  (testing "two columns sharing lines"
+    (let [p (generic/read-text two-columns)]
+      (is (= [30000.0 24997.88 2950.0 177.12 1875.0 0.0]
+             ((juxt :gross :net-pay :paye :uif :pension :medical) p)))
+      (is (= [] (:others p)))))
+  (testing "no total deductions: gross minus net is the room"
+    (let [p (generic/read-text bare)]
+      (is (= [20000.0 17659.88 2163.0 177.12] ((juxt :gross :net-pay :paye :uif) p)))
+      (is (= "October 2026" (:run p)))))
+  (testing "it adds up"
+    (doseq [text [sap-style two-columns bare]
+            :let [p (generic/read-text text)]]
+      (is (about= (:net-pay p)
+                  (- (:gross p) (:paye p) (:uif p) (:pension p) (:medical p) (:ra p)
+                     (reduce + 0 (map :amount (:others p)))))))))
+
+(deftest generic-needs-gross-and-net
+  (is (= {:error :not-a-payslip} (generic/read-text "Statement period 1 March to 31 March\nBalance 1,000.00")))
+  (is (= {:error :not-a-payslip} (generic/read-text "Net Pay 5,000.00"))))
+
+(deftest read-text-picks-the-reader
+  (testing "a PaySpace payslip keeps its own reader (named deductions, fringe benefits)"
+    (is (= (payspace/read-text sample) (payslips/read-text sample))))
+  (testing "anything else goes to the general reader"
+    (is (about= 30000 (:gross (payslips/read-text two-columns))))))

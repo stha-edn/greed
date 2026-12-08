@@ -130,7 +130,7 @@
      [:div
       [:a {:href "#features" :class "enter inline-flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-3 text-xs font-medium text-brand-100 ring-1 ring-white/15 transition hover:bg-white/15"}
        [:span {:class "rounded-full bg-brand-400 px-2 py-0.5 font-semibold text-brand-950"} "New"]
-       "Upload your PaySpace payslip" [:span {:aria-hidden "true"} "→"]]
+       "Upload your payslip" [:span {:aria-hidden "true"} "→"]]
       [:h1 {:class "enter mt-6 max-w-[15ch] [text-wrap:balance] font-semibold text-white [font-size:clamp(40px,5vw,72px)] leading-[1] tracking-[-0.045em]" :style {"--d" "60ms"}}
        "Know what " [:span {:class "bg-gradient-to-r from-brand-200 to-brand-400 bg-clip-text text-transparent"} "SARS"] " takes, and where the rest goes."]
       [:p {:class "enter mt-6 max-w-[44ch] text-lg leading-relaxed text-brand-100/80 sm:text-xl" :style {"--d" "120ms"}}
@@ -153,7 +153,7 @@
 (defn- trust []
   [:section {:class "container mx-auto px-6 py-10 sm:py-14"}
    [:ul {:class "enter grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4"}
-    (for [[icon t l] [[(svgs/document-text) "PaySpace payslips" "Read for you, PAYE checked"]
+    (for [[icon t l] [[(svgs/document-text) "Payslips" "PaySpace and most payslip PDFs, PAYE checked"]
                       [(svgs/percent-badge) "SARS 2026/27" "Income tax, VAT and company tax"]
                       [(svgs/banknotes) "FNB & Standard Bank" "PDF statements, read for you"]
                       [(svgs/heart) "Made in South Africa" "By a small local team"]]]
@@ -197,7 +197,7 @@
     (tile {:class "bg-brand-950 ring-white/10 lg:col-span-2" :d "80ms"
            :kicker [:span {:class "text-brand-300"} "Payslip"]
            :title [:span {:class "text-white"} "Upload it. greed reads it."]
-           :line [:span {:class "text-brand-100/70"} "PaySpace payslips, read in seconds and never kept. Change a figure and greed marks it as edited."]}
+           :line [:span {:class "text-brand-100/70"} "PaySpace and most other payslips, read in seconds and never kept. Change a figure and greed marks it as edited."]}
           [:div {:class "space-y-2"}
            (for [[l v edited?] [["Gross pay" "R30,000" false] ["Pension fund" "R2,250" false] ["Net pay" "R23,477" true]]]
              [:div {:class "flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2 ring-1 ring-white/10"}
@@ -232,7 +232,7 @@
     (m/section-head {:kicker "How it works" :title [:span {:id "how-h"} "From payslip to plan in three steps."] :center? true})
     [:ol {:class "relative mt-16 grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-6"}
      [:div {:aria-hidden "true" :class "absolute left-[16%] right-[16%] top-7 hidden h-px bg-gradient-to-r from-brand-200 via-brand-400 to-brand-200 md:block"}]
-     (for [[i icon t l] [[1 (svgs/document-text) "Upload your payslip" "Drop in your PaySpace PDF. greed reads your pay, PAYE and deductions, and checks the tax."]
+     (for [[i icon t l] [[1 (svgs/document-text) "Upload your payslip" "Drop in your payslip PDF. greed reads your pay, PAYE and deductions, and checks the tax."]
                          [2 (svgs/banknotes) "Add a bank statement" "A PDF from FNB or Standard Bank. greed reads every line, then keeps only the totals."]
                          [3 (svgs/percent-badge) "See your tax and what's left" "What SARS takes, what your deductions save, and where the rest of your money goes."]]]
        [:li {:class "enter relative text-center" :style {"--d" (str (* 90 (dec i)) "ms")}}

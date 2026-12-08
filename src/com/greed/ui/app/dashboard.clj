@@ -26,7 +26,7 @@
       (hero/empty-card
        {:label "Start here"
         :title "Upload your payslip to see what SARS takes, and what you keep."
-        :body "greed reads your PaySpace payslip, checks the tax on it, and works out your deductions. Then a bank statement shows where the rest goes. Files are read, never kept."
+        :body "greed reads your payslip, checks the tax on it, and works out your deductions. Then a bank statement shows where the rest goes. Files are read, never kept."
         :actions [["Upload your payslip" "/app/payslip"] ["Upload a statement" "/app/statements"]]})
       (let [{:keys [paye]} (payslip/estimate p)
             without (:paye (payslip/estimate (assoc p :pension 0 :ra-from-salary? false :medical-from-salary? false)))
