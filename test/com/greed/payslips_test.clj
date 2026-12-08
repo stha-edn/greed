@@ -20,7 +20,7 @@
              "Pension Fund 3,000.00 4001 3,000.00"
              "Medical Aid 2,400.00 4005 2,400.00"
              "Retirement Annuity 1,000.00 4006 1,000.00"
-             "Income Protection 300.00 300.00"
+             "Income Protection 300.00 900.00"
              "Staff Loan 4,500.00 500.00 500.00"
              "Total Deductions 14,377.12"
              "Net Pay 28,122.88"

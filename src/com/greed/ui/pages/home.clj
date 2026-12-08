@@ -151,8 +151,8 @@
 ;; Trust strip
 
 (defn- trust []
-  [:section {:class "container mx-auto px-6 py-14"}
-   [:ul {:class "enter grid grid-cols-2 gap-6 lg:grid-cols-4"}
+  [:section {:class "container mx-auto px-6 py-10 sm:py-14"}
+   [:ul {:class "enter grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4"}
     (for [[icon t l] [[(svgs/document-text) "PaySpace payslips" "Read for you, PAYE checked"]
                       [(svgs/percent-badge) "SARS 2026/27" "Income tax, VAT and company tax"]
                       [(svgs/banknotes) "FNB & Standard Bank" "PDF statements, read for you"]
@@ -185,7 +185,7 @@
           [:div {:class "grid grid-cols-1 gap-4 sm:grid-cols-2"}
            (m/shot {:label "From your November - 2026 payslip" :value "R4,096" :unit "to SARS a month"
                     :verdict {:text "14% of your income" :tone :neutral}
-                    :stats [["Take-home" "R23,477"] ["Deductions save" "R585"] ["This year" "R49,152"]]})
+                    :stats [["Take-home" "R23,477"] ["Tax saved" "R585"] ["This year" "R49,152"]]})
            [:div {:class "rounded-lg bg-white p-5 shadow-card-md ring-1 ring-zinc-200/70"}
             [:p {:class "text-xs font-medium text-zinc-500"} "Your tax inputs"]
             [:ul {:class "mt-3 space-y-3"}

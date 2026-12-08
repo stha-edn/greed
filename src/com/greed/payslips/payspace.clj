@@ -22,10 +22,11 @@
 
 (defn- item
   "One item line: {:label :current :code}, or nil when the line has no
-   amount. The current amount is the one just before the SARS code; with no
-   code it is the last amount, or the one before the year-to-date when a
-   line has more than one."
-  [line]
+   amount. The current amount is the one just before the SARS code. With no
+   code: of three amounts (balance, current, YTD) the middle one; of two, the
+   first in Deductions (current, YTD) and the last elsewhere (a total's
+   quantity, current); of one, that one."
+  [line section]
   (let [tokens (str/split (str/trim line) #"\s+")
         [label-tokens rest-tokens] (split-with #(not (or (re-matches money %) (re-matches code %))) tokens)
         label (str/join " " label-tokens)]
@@ -39,7 +40,11 @@
           {:label label :current (->amount (nums (dec ci))) :code (nums ci)}
 
           (seq amts)
-          {:label label :current (->amount (peek amts))})))))
+          {:label label
+           :current (->amount (cond
+                                (> (count amts) 2)        (amts (- (count amts) 2))
+                                (= :deductions section)   (first amts)
+                                :else                     (peek amts)))})))))
 
 (defn- section-of
   "The section a header line starts. Headers carry the column titles (\"...
@@ -77,9 +82,9 @@
                     (let [l (str/trim l)]
                       (if-let [s (section-of l)]
                         (recur more s (if (= :net s)
-                                        (conj acc (assoc (item l) :section :net))
+                                        (conj acc (assoc (item l :net) :section :net))
                                         acc))
-                        (recur more sec (if-let [it (and sec (item l))]
+                        (recur more sec (if-let [it (and sec (item l sec))]
                                           (conj acc (assoc it :section sec))
                                           acc))))))
           in    (fn [sec] (filter #(= sec (:section %)) items))

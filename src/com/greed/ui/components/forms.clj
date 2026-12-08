@@ -11,25 +11,26 @@
 
 (defn on-error [{:keys [params]}]
   (let [config c/common-config]
-    (when-some [error (:error params)]
+    ;; not-signed-in only means a signed-out visitor opened an app page:
+    ;; nothing went wrong, so no message and no empty box
+    (when-some [error (let [e (:error params)] (when (not= "not-signed-in" e) e))]
       (log/error "Error during form submission:" error)
       [:div {:class "mt-3 p-3 bg-rose-50 ring-1 ring-rose-200 rounded-lg"}
        [:p {:class "text-sm text-rose-700"}
-        (when-not (= "not-signed-in" error)
-          (case (tools/->keyword error)
-            :recaptcha (:error/recaptcha config)
-            :invalid-email (:error/invalid-email config)
-            :invalid-credentials (:error/invalid-credentials config)
-            :account-deactivated (:error/account-deactivated config)
-            :send-failed (:error/send-failed config)
-            :email-taken (:error/email-taken config)
-            :invalid-link (:error/invalid-link config)
-            :password-blank (:error/password-blank config)
-            :password-mismatch (:error/password-mismatch config)
-            :business-name-blank (:error/business-name-blank config)
-            :business-name-too-long (:error/business-name-too-long config)
-            :entity-type-invalid (:error/entity-type-invalid config)
-            (:error/default config)))]])))
+        (case (tools/->keyword error)
+          :recaptcha (:error/recaptcha config)
+          :invalid-email (:error/invalid-email config)
+          :invalid-credentials (:error/invalid-credentials config)
+          :account-deactivated (:error/account-deactivated config)
+          :send-failed (:error/send-failed config)
+          :email-taken (:error/email-taken config)
+          :invalid-link (:error/invalid-link config)
+          :password-blank (:error/password-blank config)
+          :password-mismatch (:error/password-mismatch config)
+          :business-name-blank (:error/business-name-blank config)
+          :business-name-too-long (:error/business-name-too-long config)
+          :entity-type-invalid (:error/entity-type-invalid config)
+          (:error/default config))]])))
 
 (defn sign-in [{:keys [site-key] :as ctx}]
   [:div {:class "w-full max-w-sm mx-auto"}
