@@ -314,7 +314,8 @@
         ra-annual     (or (:tax-profile/ra-annual tax-profile) 0)
         ra-ded        (tax/ra-deduction annual-income ra-annual)
         mtc           (if (pos? med-monthly) (tax/medical-tax-credit dependants) 0)
-        add-med       (tax/additional-medical-credit age med-monthly 0 mtc)
+        add-med       (tax/additional-medical-credit {:age age :medical-monthly med-monthly :out-of-pocket 0
+                                                      :mtc mtc :taxable-income (- annual-income ra-ded)})
         has-any?      (or (pos? ra-ded) (pos? mtc) (pos? add-med))]
     ;; Nothing applied: nothing to show. The Medical aid and retirement
     ;; annuity card under the tax summary is the one place to add them.

@@ -169,6 +169,14 @@
     [:option {:value "no" :selected (= selected "no")} "No (80% taxable)"]
     [:option {:value "yes" :selected (= selected "yes")} "Yes (20% taxable)"]]])
 
+(defn- disability-select [selected]
+  [:div
+   [:label {:for "disability" :class "block text-sm font-medium text-zinc-700 mb-1"} "Disability in the family?"]
+   [:p {:class "text-xs text-zinc-500 mb-1"} "You, your spouse or a child. It changes the extra medical credit."]
+   [:select {:id "disability" :name "disability" :class (shared/base-input-class)}
+    [:option {:value "no" :selected (not= selected "yes")} "No"]
+    [:option {:value "yes" :selected (= selected "yes")} "Yes"]]])
+
 (defn- form-card [params]
   (tools/panel
    (tools/panel-heading "ITR12 Tax Return Simulator")
@@ -185,14 +193,16 @@
 on htmx:afterRequest remove .opacity-50 from #tax-result"}
      (tools/form-section "Income & PAYE"
                          (field "annual-income" "Gross Annual Income (R)" "number" "Exclude travel allowance" true (:annual-income params))
-                         (field "age" "Age" "number" nil true (:age params))
+                         (field "age" "Age" "number" "On 28 February 2026, the last day of the tax year" true (:age params))
                          (field "paye-paid" "Total PAYE Paid to SARS (R)" "number" "Source code 4102 on your IRP5" true (:paye-paid params)))
      (tools/form-section "Medical Aid"
                          (field "medical-contributions" "Medical Aid Contributions p/m (R)" "number" nil false (:medical-contributions params))
                          (field "dependants" "Medical Aid Dependants" "number" "Excluding yourself" false (:dependants params))
-                         (field "out-of-pocket-medical" "Out-of-pocket Medical Expenses p/a (R)" "number" "Not covered by medical aid" false (:out-of-pocket-medical params)))
+                         (field "out-of-pocket-medical" "Out-of-pocket Medical Expenses p/a (R)" "number" "Not covered by medical aid" false (:out-of-pocket-medical params))
+                         (disability-select (:disability params)))
      (tools/form-section "Retirement & Travel"
-                         (field "ra-annual" "Retirement Annuity Contributions p/a (R)" "number" "Max deduction: 27.5% of income or R350,000" false (:ra-annual params))
+                         (field "pension-annual" "Pension / Provident Fund Contributions p/a (R)" "number" "Your own contributions: source codes 4001 and 4003 on your IRP5" false (:pension-annual params))
+                         (field "ra-annual" "Retirement Annuity Contributions p/a (R)" "number" "Pension, provident and RA together: at most 27.5% of income, and R350,000" false (:ra-annual params))
                          (field "travel-allowance" "Travel Allowance p/a (R)" "number" "Source code 3701" false (:travel-allowance params))
                          (logbook-select (:logbook params)))
      [:div {:class "mt-6 flex justify-end"}
@@ -208,17 +218,22 @@ on htmx:afterRequest remove .opacity-50 from #tax-result"}
         medical-monthly (->n (:medical-contributions params))
         dependants      (or (utilities/->int (:dependants params)) 0)
         ra-annual       (->n (:ra-annual params))
+        pension-annual  (->n (:pension-annual params))
+        disability?     (= "yes" (:disability params))
         travel          (->n (:travel-allowance params))
         logbook?        (= "yes" (:logbook params))
         out-of-pocket   (->n (:out-of-pocket-medical params))
 
         taxable-travel  (taxable-travel travel logbook?)
         total-income    (+ annual-income taxable-travel)
-        ra-ded          (tax/ra-deduction total-income ra-annual (c/get-tax-returns-config))
+        ;; pension, provident and RA share one deduction and one limit
+        ra-ded          (tax/ra-deduction total-income (+ pension-annual ra-annual) (c/get-tax-returns-config))
         taxable-income  (max 0 (- total-income ra-ded))
         {:keys [gross-tax rebates net-tax]} (tax/calculate-income-tax taxable-income age (c/get-tax-returns-config))
         mtc             (if (pos? medical-monthly) (tax/medical-tax-credit dependants (c/get-tax-returns-config)) 0)
-        add-med-credit  (tax/additional-medical-credit age medical-monthly out-of-pocket mtc)
+        add-med-credit  (tax/additional-medical-credit {:age age :medical-monthly medical-monthly
+                                                        :out-of-pocket out-of-pocket :mtc mtc
+                                                        :taxable-income taxable-income :disability? disability?})
         final-tax       (max 0 (- net-tax mtc add-med-credit))
         refund?         (>= paye-paid final-tax)
         difference      (Math/abs (double (- paye-paid final-tax)))]
@@ -252,7 +267,7 @@ on htmx:afterRequest remove .opacity-50 from #tax-result"}
                                  (when (pos? travel)
                                    (tools/row (str "Taxable Travel (" (if logbook? "20%" "80%") ")")
                                               (utilities/amount->rands taxable-travel)))
-                                 (tools/row "Retirement Annuity Deduction" (str "(" (utilities/amount->rands ra-ded) ")"))
+                                 (tools/row "Retirement Deduction (pension and RA)" (str "(" (utilities/amount->rands ra-ded) ")"))
                                  (tools/bold-row "Taxable Income" (utilities/amount->rands taxable-income)))
         (tools/breakdown-section "Tax Calculation"
                                  (tools/row "Gross Tax" (utilities/amount->rands gross-tax))

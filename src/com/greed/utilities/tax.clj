@@ -35,15 +35,25 @@
      (* rate (min (max 0 monthly-salary) monthly-ceiling)))))
 
 (defn additional-medical-credit
-  "Section 6B additional medical expense credit: 33.3% of qualifying expenses
-   exceeding 4x the annual medical credit (under 65), or 33.3% of all such
-   expenses (65 and older)."
-  [age medical-monthly out-of-pocket mtc]
-  (let [annual-contributions (* medical-monthly 12)
-        total-medical (+ annual-contributions out-of-pocket)]
-    (if (>= age 65)
-      (* 0.333 total-medical)
-      (max 0 (* 0.333 (- total-medical (* 4 mtc)))))))
+  "Section 6B additional medical expenses tax credit, a year (SARS):
+     65 or older, or a disability in the family:
+       33.3% of medical aid fees above 3x the medical tax credit,
+       plus 33.3% of out-of-pocket medical expenses.
+     Everyone else:
+       25% of (medical aid fees above 4x the medical tax credit, plus
+       out-of-pocket expenses), only for the part above 7.5% of taxable
+       income.
+   `mtc` is the year's medical scheme fees tax credit; `taxable-income` is
+   before this credit."
+  [{:keys [age medical-monthly out-of-pocket mtc taxable-income disability?]}]
+  (let [fees     (* 12 (or medical-monthly 0))
+        oop      (or out-of-pocket 0)
+        mtc      (or mtc 0)]
+    (if (or disability? (>= (or age 0) 65))
+      (+ (* 0.333 (max 0 (- fees (* 3 mtc))))
+         (* 0.333 oop))
+      (* 0.25 (max 0 (- (+ (max 0 (- fees (* 4 mtc))) oop)
+                        (* 0.075 (or taxable-income 0))))))))
 
 (defn calculate-income-tax
   "Calculates South African income tax for individuals based on SARS tax rates.
