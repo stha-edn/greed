@@ -52,6 +52,7 @@ Open **Tax**.
 - Say: "greed works out the PAYE on the SARS 2026/27 tables and checks it against the payslip."
 - Point at the three numbers under the hero: take-home, what the deductions save, tax for the year.
 - Scroll to **Your tax return** (ITR12): refund or owing, and the filing deadline.
+  To run a return, use the figures in `DEMO-TAX-RETURN.md` (refund of about R11,509).
 - Scroll to **Try other numbers**: the calculators. Do not open them unless asked.
 
 ### 5. Upload a bank statement (1 min 30 s)
