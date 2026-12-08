@@ -29,22 +29,22 @@
      [:div {:class "relative px-6 py-6 sm:px-8 sm:py-7"}
       [:p {:class "flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-medium text-zinc-500"}
        [:span eyebrow]
-       (when badge (list [:span {:aria-hidden "true" :class "text-zinc-300"} "·"] [:span {:class "text-zinc-700"} badge]))]
+       (when badge (list [:span {:aria-hidden "true" :class "hidden text-zinc-300 sm:inline"} "·"] [:span {:class "text-zinc-700"} badge]))]
       [:div {:class "mt-4 flex items-baseline gap-2.5"}
        [:p {:class (str "text-3xl sm:text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums " tone)}
         headline]
        [:span {:class "text-sm font-medium text-zinc-500"} suffix]]
       [:p {:class "mt-3 text-sm text-zinc-500"} status]
       (when body body)
-      (into [:div {:class "grid grid-cols-3 gap-4 pt-5 mt-6 border-t border-zinc-100"}]
+      (into [:div {:class "mt-5 grid grid-cols-1 divide-y divide-zinc-100 border-t border-zinc-100 sm:mt-6 sm:grid-cols-3 sm:gap-4 sm:divide-y-0 sm:pt-5"}]
             substats)]]))
 
 (defn hero-substat
   "One supporting figure: small grey label over a medium value."
   [label value & [value-cls]]
-  [:div {:class "min-w-0"}
-   [:p {:class "text-xs font-medium text-zinc-500 whitespace-nowrap"} label]
-   [:p {:class (str "mt-1 text-sm font-semibold whitespace-nowrap tabular-nums sm:text-lg "
+  [:div {:class "flex min-w-0 items-baseline justify-between gap-3 py-2.5 sm:block sm:py-0"}
+   [:p {:class "min-w-0 text-sm font-medium text-zinc-500 sm:text-xs"} label]
+   [:p {:class (str "flex-shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums sm:mt-1 sm:text-lg "
                     (or value-cls "text-zinc-900"))} value]])
 
 (defn row [label value & [value-cls]]
