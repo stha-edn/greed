@@ -53,3 +53,27 @@
       (is (about= 4925.736 (tax/additional-medical-credit {:age 40 :disability? true :medical-monthly 3000
                                                             :out-of-pocket 5000 :mtc (mtc 1)
                                                             :taxable-income 300000}))))))
+
+(deftest travel-allowance
+  (let [cfg (c/get-tax-returns-config)
+        ded #(tax/travel-deduction % cfg)]
+    (testing "without a logbook nothing is deducted: all of the allowance is taxed"
+      (is (= 0 (ded {:allowance 72000 :logbook? false :vehicle-value 250000 :total-km 30000 :business-km 12000}))))
+    (testing "with a logbook: business km x (fixed cost / total km + fuel + maintenance)"
+      ;; R250,000 car: 87,497 / 30,000 = 2.9166 + 1.779 + 0.654 = R5.3496 a km; x 12,000 = 64,194.80
+      (is (about= 64194.80 (ded {:allowance 72000 :logbook? true :vehicle-value 250000 :total-km 30000 :business-km 12000}))))
+    (testing "never more than the allowance"
+      (is (about= 60000 (ded {:allowance 60000 :logbook? true :vehicle-value 250000 :total-km 30000 :business-km 12000}))))
+    (testing "the band's top value belongs to that band; above R800,000 is the last band"
+      ;; R100,000 car, 20,000 km all business: 33,940 + 20,000 x 1.941 = 72,760
+      (is (about= 72760 (ded {:allowance 100000 :logbook? true :vehicle-value 100000 :total-km 20000 :business-km 20000})))
+      ;; R900,000 car: 211,121 + 20,000 x 3.654 = 284,201
+      (is (about= 284201 (ded {:allowance 300000 :logbook? true :vehicle-value 900000 :total-km 20000 :business-km 20000}))))
+    (testing "business km can't be more than the total"
+      (is (about= 72760 (ded {:allowance 100000 :logbook? true :vehicle-value 100000 :total-km 20000 :business-km 25000}))))))
+
+(deftest interest-exemption
+  (let [cfg (c/get-tax-returns-config)]
+    (is (= 6200 (tax/taxable-interest 30000 40 cfg)))
+    (is (= 0 (tax/taxable-interest 30000 70 cfg)))
+    (is (= 0 (tax/taxable-interest 10000 40 cfg)))))

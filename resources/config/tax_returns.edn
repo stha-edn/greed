@@ -28,6 +28,24 @@
  :retirement-deduction {:rate 0.275 :cap 350000}
  :uif {:rate 0.01 :monthly-ceiling 17712}
 
+ ;; Local interest a person earns tax-free each year (Budget 2025 Tax Guide).
+ :interest-exemption {:under-65 23800 :age-65-plus 34500}
+
+ ;; Travel allowance: the deemed cost of business travel, for a person with
+ ;; a logbook (Budget 2025 Tax Guide, "Rates per kilometre"). The vehicle's
+ ;; value includes VAT; :fixed is rand a year, :fuel and :maintenance cents a
+ ;; km. The 80% / 20% rule is for PAYE only: on the return the whole
+ ;; allowance is taxed, less this deduction.
+ :travel {:bands [{:up-to 100000 :fixed 33940  :fuel 146.7 :maintenance 47.4}
+                  {:up-to 200000 :fixed 60688  :fuel 163.8 :maintenance 59.3}
+                  {:up-to 300000 :fixed 87497  :fuel 177.9 :maintenance 65.4}
+                  {:up-to 400000 :fixed 111273 :fuel 191.4 :maintenance 71.4}
+                  {:up-to 500000 :fixed 135048 :fuel 204.8 :maintenance 83.9}
+                  {:up-to 600000 :fixed 159934 :fuel 234.9 :maintenance 98.5}
+                  {:up-to 700000 :fixed 184867 :fuel 238.9 :maintenance 110.5}
+                  {:up-to 800000 :fixed 211121 :fuel 242.9 :maintenance 122.5}
+                  {:up-to nil    :fixed 211121 :fuel 242.9 :maintenance 122.5}]}
+
  ;; Filing season for this year's returns (SARS, "Changes for filing season
  ;; 2026"): auto-assessments 1 to 12 July 2026, then returns by these dates.
  :filing-season {:year "2025/26"

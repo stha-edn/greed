@@ -55,6 +55,29 @@
       (* 0.25 (max 0 (- (+ (max 0 (- fees (* 4 mtc))) oop)
                         (* 0.075 (or taxable-income 0))))))))
 
+(defn taxable-interest
+  "Local interest above the year's tax-free amount (more from 65)."
+  [interest age config]
+  (let [{:keys [under-65 age-65-plus] :or {under-65 23800 age-65-plus 34500}} (:interest-exemption config)]
+    (max 0 (- (or interest 0) (if (>= (or age 0) 65) age-65-plus under-65)))))
+
+(defn travel-deduction
+  "What a logbook lets you deduct from a travel allowance (SARS deemed
+   cost): business kilometres times the rate per km for the vehicle's value,
+   the fixed cost spread over all kilometres plus fuel and maintenance, at
+   most the allowance. Nothing without a logbook. Assumes the car was used
+   for the whole year and you paid its fuel and maintenance."
+  [{:keys [allowance logbook? vehicle-value total-km business-km]} config]
+  (let [allowance (or allowance 0)
+        total     (or total-km 0)
+        business  (min (or business-km 0) total)]
+    (if (and logbook? (pos? allowance) (pos? total) (pos? business) (pos? (or vehicle-value 0)))
+      (let [{:keys [fixed fuel maintenance]}
+            (first (filter #(or (nil? (:up-to %)) (<= vehicle-value (:up-to %))) (get-in config [:travel :bands])))
+            per-km (+ (/ fixed (double total)) (/ (+ fuel maintenance) 100.0))]
+        (min allowance (* business per-km)))
+      0)))
+
 (defn calculate-income-tax
   "Calculates South African income tax for individuals based on SARS tax rates.
 
